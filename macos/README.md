@@ -30,15 +30,16 @@ Needs Go 1.27 with a C compiler (CGo SQLite), Node 26, `curl`, `unzip`.
 
 ```sh
 ./macos/install.sh
-# first-time settings and an external Xray:
-XUI_PORT=20053 XUI_USERNAME=admin XUI_PASSWORD='…' \
+# first-time settings and an external Xray; XUI_LISTEN=127.0.0.1 keeps the
+# panel off the LAN when a tunnel (cloudflared, ssh -L) fronts it:
+XUI_PORT=20053 XUI_LISTEN=127.0.0.1 XUI_USERNAME=admin XUI_PASSWORD='…' \
 XUI_XRAY_BINARY=/opt/homebrew/bin/xray ./macos/install.sh
 ```
 
 What it does: copies `build-macos/` to `INSTALL_DIR`, creates the data/log dirs,
 strips the quarantine xattr, writes `~/Library/Application Support/x-ui/x-ui.env`
 (so `x-ui setting …` finds the same DB; only for the default `DATA_DIR`, see
-`ENV_FILE`), applies `XUI_PORT` / `XUI_USERNAME` /
+`ENV_FILE`), applies `XUI_PORT` / `XUI_LISTEN` / `XUI_USERNAME` /
 `XUI_PASSWORD` / `XUI_WEB_BASE_PATH` through `x-ui setting` **before** the first
 start, renders the plist into `~/Library/LaunchAgents/`, then
 `launchctl bootstrap gui/$UID` + `kickstart`. Re-running upgrades in place.
@@ -51,6 +52,7 @@ start, renders the plist into `~/Library/LaunchAgents/`, then
 | `LOG_DIR` | `~/Library/Logs/x-ui` (`3xui.log`, `launchd.*.log`) |
 | `SRC` | `<repo>/build-macos` |
 | `XUI_PORT`, `XUI_USERNAME`, `XUI_PASSWORD`, `XUI_WEB_BASE_PATH` | unset (persisted via CLI when given) |
+| `XUI_LISTEN` | unset = all interfaces; persisted via `x-ui setting -listenIP`. Use `127.0.0.1` when a tunnel fronts the panel |
 | `ENV_FILE` | `~/Library/Application Support/x-ui/x-ui.env` for the default `DATA_DIR`, otherwise unset = not written (a second instance must not clobber the first one's file; the plist already carries the paths). Only the default path is auto-loaded by `x-ui` |
 | `XUI_XRAY_BINARY` | unset = bundled `bin/xray-darwin-arm64` |
 | `XUI_PORT_ENV=1` | also pin `XUI_PORT` in the plist (runtime override; the UI port setting is then ignored) |

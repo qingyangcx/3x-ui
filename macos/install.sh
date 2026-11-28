@@ -10,6 +10,7 @@
 #   XUI_PORT         persist this panel port before the first start
 #   XUI_USERNAME / XUI_PASSWORD   persist initial credentials before the first start
 #   XUI_WEB_BASE_PATH             persist the web base path (e.g. /admin/)
+#   XUI_LISTEN       persist the panel listen IP (127.0.0.1 when fronted by a tunnel)
 #   XUI_XRAY_BINARY  use an external Xray-core (e.g. /opt/homebrew/bin/xray)
 #   XUI_PORT_ENV=1   also pin XUI_PORT in the plist (runtime override, see README)
 #   NO_START=1       install and render the plist, but do not bootstrap it
@@ -28,6 +29,7 @@ XUI_PORT=${XUI_PORT:-}
 XUI_USERNAME=${XUI_USERNAME:-}
 XUI_PASSWORD=${XUI_PASSWORD:-}
 XUI_WEB_BASE_PATH=${XUI_WEB_BASE_PATH:-}
+XUI_LISTEN=${XUI_LISTEN:-}
 XUI_XRAY_BINARY=${XUI_XRAY_BINARY:-}
 XUI_PORT_ENV=${XUI_PORT_ENV:-0}
 NO_START=${NO_START:-0}
@@ -88,6 +90,7 @@ SETTING_ARGS=()
 [ -n "$XUI_USERNAME" ] && SETTING_ARGS+=(-username "$XUI_USERNAME")
 [ -n "$XUI_PASSWORD" ] && SETTING_ARGS+=(-password "$XUI_PASSWORD")
 [ -n "$XUI_WEB_BASE_PATH" ] && SETTING_ARGS+=(-webBasePath "$XUI_WEB_BASE_PATH")
+[ -n "$XUI_LISTEN" ] && SETTING_ARGS+=(-listenIP "$XUI_LISTEN")
 if [ ${#SETTING_ARGS[@]} -gt 0 ]; then
     log "applying initial settings (${SETTING_ARGS[*]//$XUI_PASSWORD/***})"
     (cd "$INSTALL_DIR" && XUI_BIN_FOLDER="$INSTALL_DIR/bin" XUI_DB_FOLDER="$DATA_DIR" XUI_LOG_FOLDER="$LOG_DIR" \
