@@ -34,6 +34,9 @@ func GetBinaryName() string {
 
 // GetBinaryPath returns the full path to the Xray binary executable.
 func GetBinaryPath() string {
+	if override := config.GetXrayBinaryOverride(); override != "" {
+		return override
+	}
 	return config.GetBinFolderPath() + "/" + GetBinaryName()
 }
 
@@ -714,6 +717,10 @@ func (p *process) Start() (err error) {
 		return common.NewErrorf("Failed to write configuration file: %v", err)
 	}
 
+	// An external core resolves geo assets beside itself, not in the bin folder.
+	if config.GetXrayBinaryOverride() != "" {
+		ensureXrayAssetLocation()
+	}
 	cmd := exec.CommandContext(context.Background(), GetBinaryPath(), "-c", configPath)
 	cmd.Stdout = p.logWriter
 	cmd.Stderr = p.logWriter

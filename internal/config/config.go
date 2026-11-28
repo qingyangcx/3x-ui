@@ -126,6 +126,12 @@ func GetPortOverride() (port int, configured bool, err error) {
 	return port, true, nil
 }
 
+// GetXrayBinaryOverride returns the absolute path of an externally managed Xray
+// binary set through XUI_XRAY_BINARY (empty means bin/xray-<os>-<arch>).
+func GetXrayBinaryOverride() string {
+	return strings.TrimSpace(os.Getenv("XUI_XRAY_BINARY"))
+}
+
 // GetBinFolderPath returns the path to the binary folder, defaulting to "bin" if not set via XUI_BIN_FOLDER.
 func GetBinFolderPath() string {
 	binFolderPath := os.Getenv("XUI_BIN_FOLDER")
@@ -152,14 +158,35 @@ func getBaseDir() string {
 	return exeDir
 }
 
+// darwinSupportDir is the per-user data folder (~/Library/Application Support/x-ui)
+// an unprivileged LaunchAgent install owns; the executable dir is the fallback.
+func darwinSupportDir() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return getBaseDir()
+	}
+	return filepath.Join(dir, "x-ui")
+}
+
+func darwinLogDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return getBaseDir()
+	}
+	return filepath.Join(home, "Library", "Logs", "x-ui")
+}
+
 // GetDBFolderPath returns the path to the database folder based on environment variables or platform defaults.
 func GetDBFolderPath() string {
 	dbFolderPath := os.Getenv("XUI_DB_FOLDER")
 	if dbFolderPath != "" {
 		return dbFolderPath
 	}
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		return getBaseDir()
+	case "darwin":
+		return darwinSupportDir()
 	}
 	return "/etc/x-ui"
 }
@@ -205,6 +232,9 @@ func GetNodeTokenKeyFile() string {
 	if p := strings.TrimSpace(os.Getenv("XUI_NODE_TOKEN_KEY_FILE")); p != "" {
 		return p
 	}
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(darwinSupportDir(), "node_token_key.json")
+	}
 	return "/etc/x-ui/node_token_key.json"
 }
 
@@ -217,8 +247,11 @@ func GetNodeTokenKeyEnv() string {
 // GetEnvFilePaths returns the candidate service environment file paths (the file
 // systemd loads via EnvironmentFile) across the supported distro families.
 func GetEnvFilePaths() []string {
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		return nil
+	case "darwin":
+		return []string{filepath.Join(darwinSupportDir(), "x-ui.env")}
 	}
 	return []string{
 		"/etc/default/x-ui",
@@ -239,8 +272,15 @@ func GetLogFolder() string {
 	if testing.Testing() {
 		return filepath.Join(os.TempDir(), "3x-ui-test-log")
 	}
-	if runtime.GOOS == "windows" {
+	return defaultLogFolder()
+}
+
+func defaultLogFolder() string {
+	switch runtime.GOOS {
+	case "windows":
 		return filepath.Join(".", "log")
+	case "darwin":
+		return darwinLogDir()
 	}
 	return "/var/log/x-ui"
 }
