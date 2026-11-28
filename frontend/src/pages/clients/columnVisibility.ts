@@ -14,6 +14,7 @@ const HIDEABLE_CLIENT_COLUMNS = [
   'inboundIds',
   'traffic',
   'speed',
+  'trafficHistory',
   'remaining',
   'expiryTime',
 ] as const;
