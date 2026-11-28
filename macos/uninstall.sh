@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Remove the LaunchAgent and app dir installed by macos/install.sh.
 # Data (DB, logs, env file) is kept unless --purge is given.
-# Knobs: LABEL, INSTALL_DIR, DATA_DIR, LOG_DIR (same defaults as install.sh).
+# Knobs: LABEL, INSTALL_DIR, DATA_DIR, LOG_DIR, ENV_FILE (same defaults as install.sh).
 set -euo pipefail
 
 SUPPORT_DIR="$HOME/Library/Application Support/x-ui"
@@ -10,7 +10,12 @@ INSTALL_DIR=${INSTALL_DIR:-$SUPPORT_DIR/app}
 DATA_DIR=${DATA_DIR:-$SUPPORT_DIR}
 LOG_DIR=${LOG_DIR:-$HOME/Library/Logs/x-ui}
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-ENV_FILE="$SUPPORT_DIR/x-ui.env"
+# Mirrors install.sh: a custom DATA_DIR never wrote (so never removes) the default env file.
+if [ "$DATA_DIR" = "$SUPPORT_DIR" ]; then
+    ENV_FILE=${ENV_FILE-$SUPPORT_DIR/x-ui.env}
+else
+    ENV_FILE=${ENV_FILE-}
+fi
 DOMAIN="gui/$(id -u)"
 PURGE=0
 for arg in "$@"; do
@@ -37,7 +42,7 @@ fi
 safe_rm "$INSTALL_DIR"
 
 if [ "$PURGE" = 1 ]; then
-    rm -f "$ENV_FILE"
+    [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ] && { log "removing $ENV_FILE"; rm -f "$ENV_FILE"; }
     safe_rm "$DATA_DIR"
     safe_rm "$LOG_DIR"
 else

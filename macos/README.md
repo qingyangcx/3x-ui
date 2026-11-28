@@ -37,7 +37,8 @@ XUI_XRAY_BINARY=/opt/homebrew/bin/xray ./macos/install.sh
 
 What it does: copies `build-macos/` to `INSTALL_DIR`, creates the data/log dirs,
 strips the quarantine xattr, writes `~/Library/Application Support/x-ui/x-ui.env`
-(so `x-ui setting …` finds the same DB), applies `XUI_PORT` / `XUI_USERNAME` /
+(so `x-ui setting …` finds the same DB; only for the default `DATA_DIR`, see
+`ENV_FILE`), applies `XUI_PORT` / `XUI_USERNAME` /
 `XUI_PASSWORD` / `XUI_WEB_BASE_PATH` through `x-ui setting` **before** the first
 start, renders the plist into `~/Library/LaunchAgents/`, then
 `launchctl bootstrap gui/$UID` + `kickstart`. Re-running upgrades in place.
@@ -50,6 +51,7 @@ start, renders the plist into `~/Library/LaunchAgents/`, then
 | `LOG_DIR` | `~/Library/Logs/x-ui` (`3xui.log`, `launchd.*.log`) |
 | `SRC` | `<repo>/build-macos` |
 | `XUI_PORT`, `XUI_USERNAME`, `XUI_PASSWORD`, `XUI_WEB_BASE_PATH` | unset (persisted via CLI when given) |
+| `ENV_FILE` | `~/Library/Application Support/x-ui/x-ui.env` for the default `DATA_DIR`, otherwise unset = not written (a second instance must not clobber the first one's file; the plist already carries the paths). Only the default path is auto-loaded by `x-ui` |
 | `XUI_XRAY_BINARY` | unset = bundled `bin/xray-darwin-arm64` |
 | `XUI_PORT_ENV=1` | also pin `XUI_PORT` in the plist (runtime override; the UI port setting is then ignored) |
 | `NO_START=1` | install + render only |
@@ -65,6 +67,9 @@ Manage: `launchctl kickstart -k gui/$UID/com.github.3x-ui` (restart),
 ./macos/uninstall.sh --purge  # also deletes the database, logs and x-ui.env
 ```
 
+Pass the same `LABEL` / `INSTALL_DIR` / `DATA_DIR` / `LOG_DIR` as at install
+time; a custom `DATA_DIR` leaves the default instance's `x-ui.env` alone.
+
 ## Env vars / 环境变量 (darwin defaults)
 
 | var | darwin default | note |
@@ -75,7 +80,7 @@ Manage: `launchctl kickstart -k gui/$UID/com.github.3x-ui` (restart),
 | `XUI_NODE_TOKEN_KEY_FILE` | `<XUI_DB_FOLDER>/node_token_key.json` | |
 | `XUI_XRAY_BINARY` | unset | absolute path to an external Xray-core; all platforms |
 | `XUI_PORT` | unset | runtime-only panel port override |
-| env file | `~/Library/Application Support/x-ui/x-ui.env` | loaded by the panel and every `x-ui` subcommand |
+| env file | `~/Library/Application Support/x-ui/x-ui.env` | loaded by the panel and every `x-ui` subcommand; for a custom `DATA_DIR` export `XUI_DB_FOLDER` etc. before manual `x-ui setting` calls |
 
 `XUI_*` env always wins over the defaults; Linux and Windows behaviour is unchanged.
 

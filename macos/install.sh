@@ -13,6 +13,8 @@
 #   XUI_XRAY_BINARY  use an external Xray-core (e.g. /opt/homebrew/bin/xray)
 #   XUI_PORT_ENV=1   also pin XUI_PORT in the plist (runtime override, see README)
 #   NO_START=1       install and render the plist, but do not bootstrap it
+#   ENV_FILE         env file for `x-ui <subcommand>`; written only for the default
+#                    DATA_DIR (the binary only loads the default path), empty = skip
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,7 +32,12 @@ XUI_XRAY_BINARY=${XUI_XRAY_BINARY:-}
 XUI_PORT_ENV=${XUI_PORT_ENV:-0}
 NO_START=${NO_START:-0}
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-ENV_FILE="$SUPPORT_DIR/x-ui.env"
+# A custom DATA_DIR (second instance) must not clobber the default instance's env file.
+if [ "$DATA_DIR" = "$SUPPORT_DIR" ]; then
+    ENV_FILE=${ENV_FILE-$SUPPORT_DIR/x-ui.env}
+else
+    ENV_FILE=${ENV_FILE-}
+fi
 DOMAIN="gui/$(id -u)"
 
 log() { printf '==> %s\n' "$*"; }
@@ -61,15 +68,19 @@ fi
 xattr -dr com.apple.quarantine "$INSTALL_DIR" 2>/dev/null || true
 
 # The panel and every `x-ui <subcommand>` load this file (main.go loadServiceEnvFile).
-log "writing $ENV_FILE"
-mkdir -p "$SUPPORT_DIR"
-{
-    echo "XUI_BIN_FOLDER=\"$INSTALL_DIR/bin\""
-    echo "XUI_DB_FOLDER=\"$DATA_DIR\""
-    echo "XUI_LOG_FOLDER=\"$LOG_DIR\""
-    [ -n "$XUI_XRAY_BINARY" ] && echo "XUI_XRAY_BINARY=\"$XUI_XRAY_BINARY\""
-} > "$ENV_FILE"
-chmod 0600 "$ENV_FILE"
+if [ -n "$ENV_FILE" ]; then
+    log "writing $ENV_FILE"
+    mkdir -p "$(dirname "$ENV_FILE")"
+    {
+        echo "XUI_BIN_FOLDER=\"$INSTALL_DIR/bin\""
+        echo "XUI_DB_FOLDER=\"$DATA_DIR\""
+        echo "XUI_LOG_FOLDER=\"$LOG_DIR\""
+        [ -n "$XUI_XRAY_BINARY" ] && echo "XUI_XRAY_BINARY=\"$XUI_XRAY_BINARY\""
+    } > "$ENV_FILE"
+    chmod 0600 "$ENV_FILE"
+else
+    log "custom DATA_DIR: not writing $SUPPORT_DIR/x-ui.env (the plist carries the paths; export XUI_DB_FOLDER etc. for manual 'x-ui setting' calls)"
+fi
 
 # Initial settings go into the DB before the first start, through the CLI.
 SETTING_ARGS=()
