@@ -7,6 +7,7 @@ import {
   CopyOutlined,
   DownloadOutlined,
   EyeOutlined,
+  LineChartOutlined,
   QrcodeOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
@@ -21,6 +22,7 @@ import { isPostQuantumLink } from '@/lib/xray/inbound-link';
 import { LinkTags, linkMetaText, parseLinkParts } from '@/lib/xray/link-label';
 import { QrPanel } from '@/pages/inbounds/qr';
 import ClientHwidListModal from '@/components/clients/ClientHwidList';
+import ClientTrafficHistoryModal from '@/components/clients/ClientTrafficHistoryModal';
 import ConfigBlock from '@/components/clients/ConfigBlock';
 import {
   buildWireguardDeviceConfigs,
@@ -137,6 +139,7 @@ export default function ClientInfoModal({
     resetHwids,
   } = useClientHwids(client?.email);
   const [hwidsModalOpen, setHwidsModalOpen] = useState(false);
+  const [trafficHistoryOpen, setTrafficHistoryOpen] = useState(false);
   const [downloadingFormat, setDownloadingFormat] = useState<
     keyof typeof SUBSCRIPTION_DOWNLOAD_NAMES | null
   >(null);
@@ -152,6 +155,7 @@ export default function ClientInfoModal({
       setIpsModalOpen(false);
       resetHwids();
       setHwidsModalOpen(false);
+      setTrafficHistoryOpen(false);
     }
   }
 
@@ -422,6 +426,17 @@ export default function ClientInfoModal({
                       {SizeFormatter.sizeFormat(used)} /{' '}
                       {totalBytes > 0 ? SizeFormatter.sizeFormat(totalBytes) : '∞'}
                     </span>
+                    {client.email && (
+                      <Tooltip title={t('pages.clients.trafficHistory')}>
+                        <Button
+                          size="small"
+                          type="text"
+                          icon={<LineChartOutlined aria-hidden />}
+                          aria-label={t('pages.clients.trafficHistory')}
+                          onClick={() => setTrafficHistoryOpen(true)}
+                        />
+                      </Tooltip>
+                    )}
                   </td>
                 </tr>
                 <tr>
@@ -907,6 +922,12 @@ export default function ClientInfoModal({
         onDelete={deleteHwid}
         onSetBlocked={setHwidBlocked}
         onClose={() => setHwidsModalOpen(false)}
+      />
+
+      <ClientTrafficHistoryModal
+        open={trafficHistoryOpen}
+        email={client?.email}
+        onClose={() => setTrafficHistoryOpen(false)}
       />
     </>
   );

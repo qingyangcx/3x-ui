@@ -2791,6 +2791,57 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "ClientTrafficHistory": {
+    "description": "ClientTrafficHistory is the traffic-history chart payload for one client.",
+    "properties": {
+      "email": {
+        "example": "user1@example.com",
+        "type": "string"
+      },
+      "points": {
+        "items": {
+          "$ref": "#/components/schemas/ClientTrafficPoint"
+        },
+        "type": "array"
+      },
+      "range": {
+        "example": "24h",
+        "type": "string"
+      }
+    },
+    "required": [
+      "email",
+      "points",
+      "range"
+    ],
+    "type": "object"
+  },
+  "ClientTrafficPoint": {
+    "description": "ClientTrafficPoint is one bucket of a client's traffic-history curve.",
+    "properties": {
+      "down": {
+        "example": 2097152,
+        "format": "int64",
+        "type": "integer"
+      },
+      "t": {
+        "example": 1735689600,
+        "format": "int64",
+        "type": "integer"
+      },
+      "up": {
+        "example": 1048576,
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "down",
+      "t",
+      "up"
+    ],
+    "type": "object"
+  },
   "ClientTrafficWindow": {
     "description": "ClientTrafficWindow is one closed traffic window of a client: usage zeroed at a\nreset or an auto-renewal; lifetime = SUM(rows) + live counters.",
     "properties": {
