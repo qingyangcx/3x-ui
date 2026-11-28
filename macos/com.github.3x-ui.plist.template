@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by macos/install.sh into ~/Library/LaunchAgents/@@LABEL@@.plist -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@@LABEL@@</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@@INSTALL_DIR@@/x-ui</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@@INSTALL_DIR@@</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>XUI_BIN_FOLDER</key>
+        <string>@@INSTALL_DIR@@/bin</string>
+        <key>XUI_DB_FOLDER</key>
+        <string>@@DATA_DIR@@</string>
+        <key>XUI_LOG_FOLDER</key>
+        <string>@@LOG_DIR@@</string>
+        <!-- Empty values are ignored by the panel; see macos/README.md -->
+        <key>XUI_XRAY_BINARY</key>
+        <string>@@XUI_XRAY_BINARY@@</string>
+        <key>XUI_PORT</key>
+        <string>@@XUI_PORT_ENV@@</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>@@LOG_DIR@@/launchd.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>@@LOG_DIR@@/launchd.err.log</string>
+</dict>
+</plist>

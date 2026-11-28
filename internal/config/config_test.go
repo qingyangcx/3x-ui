@@ -2,6 +2,9 @@ package config
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -75,6 +78,63 @@ func TestGetPortOverride(t *testing.T) {
 			}
 			if (err != nil) != tt.wantErr {
 				t.Errorf("error = %v, wantErr %t", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDarwinDefaultPaths(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("darwin-only defaults")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, key := range []string{"XUI_DB_FOLDER", "XUI_LOG_FOLDER", "XUI_NODE_TOKEN_KEY_FILE"} {
+		t.Setenv(key, "")
+	}
+	support := filepath.Join(home, "Library", "Application Support", "x-ui")
+
+	t.Run("defaults", func(t *testing.T) {
+		if got := GetDBFolderPath(); got != support {
+			t.Fatalf("GetDBFolderPath = %q, want %q", got, support)
+		}
+		if got, want := defaultLogFolder(), filepath.Join(home, "Library", "Logs", "x-ui"); got != want {
+			t.Fatalf("defaultLogFolder = %q, want %q", got, want)
+		}
+		if got, want := GetNodeTokenKeyFile(), filepath.Join(support, "node_token_key.json"); got != want {
+			t.Fatalf("GetNodeTokenKeyFile = %q, want %q", got, want)
+		}
+		if got, want := GetEnvFilePaths(), []string{filepath.Join(support, "x-ui.env")}; !slices.Equal(got, want) {
+			t.Fatalf("GetEnvFilePaths = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("env overrides win", func(t *testing.T) {
+		t.Setenv("XUI_DB_FOLDER", "/custom/db")
+		t.Setenv("XUI_LOG_FOLDER", "/custom/log")
+		t.Setenv("XUI_NODE_TOKEN_KEY_FILE", "/custom/key.json")
+		if got := GetDBFolderPath(); got != "/custom/db" {
+			t.Fatalf("GetDBFolderPath = %q, want /custom/db", got)
+		}
+		if got := GetLogFolder(); got != "/custom/log" {
+			t.Fatalf("GetLogFolder = %q, want /custom/log", got)
+		}
+		if got := GetNodeTokenKeyFile(); got != "/custom/key.json" {
+			t.Fatalf("GetNodeTokenKeyFile = %q, want /custom/key.json", got)
+		}
+	})
+}
+
+func TestGetXrayBinaryOverride(t *testing.T) {
+	for _, tt := range []struct{ name, value, want string }{
+		{name: "unset", value: "", want: ""},
+		{name: "whitespace only", value: "  \t", want: ""},
+		{name: "path", value: " /opt/homebrew/bin/xray ", want: "/opt/homebrew/bin/xray"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("XUI_XRAY_BINARY", tt.value)
+			if got := GetXrayBinaryOverride(); got != tt.want {
+				t.Fatalf("GetXrayBinaryOverride = %q, want %q", got, tt.want)
 			}
 		})
 	}

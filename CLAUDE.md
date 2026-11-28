@@ -33,7 +33,9 @@ file locations when it can answer in one hop.
 ## Repo map
 - `main.go` — entry point + `x-ui` CLI (run, migrate, migrate-db, encrypt-tokens, setting, cert).
 - `internal/config/` — env parsing (XUI_DEBUG, XUI_LOG_LEVEL, XUI_LOG_FOLDER,
-  XUI_BIN_FOLDER, XUI_SKIP_HSTS, XUI_PORT, XUI_DB_*).
+  XUI_BIN_FOLDER, XUI_XRAY_BINARY, XUI_SKIP_HSTS, XUI_PORT, XUI_DB_*). Darwin
+  defaults are per-user (`~/Library/Application Support/x-ui`, `~/Library/Logs/x-ui`);
+  packaging lives in `macos/`.
 - `internal/database/` + `internal/database/model/` — GORM schema (~24 models;
   Inbound, Client, Setting, User are the core), inbound Protocol enum,
   AutoMigrate + hand-written migrations in `db.go`.

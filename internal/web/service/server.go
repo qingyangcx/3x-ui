@@ -970,6 +970,10 @@ var (
 	xrayDownloadURL = "https://github.com/XTLS/Xray-core/releases/download"
 )
 
+// ErrXrayBinaryExternal refuses the in-panel updater while XUI_XRAY_BINARY
+// points at a core another package manager owns.
+var ErrXrayBinaryExternal = errors.New("xray binary is set by XUI_XRAY_BINARY; update it with the tool that installed it")
+
 func (s *ServerService) GetXrayVersions() ([]string, error) {
 	const bufferSize = 8192
 
@@ -1180,6 +1184,9 @@ func parseXrayDigestSHA256(dgst []byte) (string, error) {
 }
 
 func (s *ServerService) UpdateXray(version string) error {
+	if config.GetXrayBinaryOverride() != "" {
+		return ErrXrayBinaryExternal
+	}
 	versions, err := s.GetXrayVersions()
 	if err != nil {
 		return err
