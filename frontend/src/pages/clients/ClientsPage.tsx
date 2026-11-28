@@ -37,6 +37,7 @@ import {
   EditOutlined,
   FilterOutlined,
   InfoCircleOutlined,
+  LineChartOutlined,
   LinkOutlined,
   MoreOutlined,
   PlusOutlined,
@@ -71,6 +72,7 @@ import type {
 import ClientTrafficCell from '@/components/clients/ClientTrafficCell';
 import ClientSpeedTag, { isActiveSpeed } from '@/components/clients/ClientSpeedTag';
 import ClientCardComment from '@/components/clients/ClientCardComment';
+import ClientTrafficHistoryModal from '@/components/clients/ClientTrafficHistoryModal';
 import AppSidebar from '@/layouts/AppSidebar';
 import { IntlUtil, SizeFormatter } from '@/utils';
 import { setMessageInstance } from '@/utils/messageBus';
@@ -404,6 +406,12 @@ export default function ClientsPage() {
     {},
   );
   const [infoOpen, setInfoOpen] = useState(false);
+  const [trafficHistoryOpen, setTrafficHistoryOpen] = useState(false);
+  const [trafficHistoryEmail, setTrafficHistoryEmail] = useState<string>();
+  const openTrafficHistory = useCallback((email: string) => {
+    setTrafficHistoryEmail(email);
+    setTrafficHistoryOpen(true);
+  }, []);
   const [infoClient, setInfoClient] = useState<ClientRecord | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrClient, setQrClient] = useState<ClientRecord | null>(null);
@@ -1210,6 +1218,23 @@ export default function ClientsPage() {
         },
       },
       {
+        title: t('pages.clients.trafficHistory'),
+        key: 'trafficHistory',
+        width: 90,
+        align: 'center',
+        render: (_v, record) => (
+          <Tooltip title={t('pages.clients.trafficHistory')}>
+            <Button
+              size="small"
+              type="text"
+              icon={<LineChartOutlined aria-hidden />}
+              aria-label={t('pages.clients.trafficHistory')}
+              onClick={() => openTrafficHistory(record.email)}
+            />
+          </Tooltip>
+        ),
+      },
+      {
         title: t('pages.clients.remaining'),
         key: 'remaining',
         width: 130,
@@ -1240,6 +1265,7 @@ export default function ClientsPage() {
       datepicker,
       trafficDiff,
       clientSpeed,
+      openTrafficHistory,
     ],
   );
 
@@ -1824,6 +1850,18 @@ export default function ClientsPage() {
                                       </Tag>
                                     )}
                                     <div className="card-actions">
+                                      <Tooltip title={t('pages.clients.trafficHistory')}>
+                                        <LineChartOutlined
+                                          className="row-action-trigger"
+                                          role="button"
+                                          tabIndex={0}
+                                          aria-label={t('pages.clients.trafficHistory')}
+                                          onClick={() => openTrafficHistory(row.email)}
+                                          onKeyDown={activateOnKey(() =>
+                                            openTrafficHistory(row.email),
+                                          )}
+                                        />
+                                      </Tooltip>
                                       <Tooltip title={t('pages.clients.clientInfo')}>
                                         <InfoCircleOutlined
                                           className="row-action-trigger"
@@ -1956,6 +1994,13 @@ export default function ClientsPage() {
             subSettings={subSettings}
             hosts={hosts}
             onOpenChange={setInfoOpen}
+          />
+        </LazyMount>
+        <LazyMount when={trafficHistoryOpen}>
+          <ClientTrafficHistoryModal
+            open={trafficHistoryOpen}
+            email={trafficHistoryEmail}
+            onClose={() => setTrafficHistoryOpen(false)}
           />
         </LazyMount>
         <LazyMount when={qrOpen}>

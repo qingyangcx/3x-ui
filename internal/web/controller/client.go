@@ -10,6 +10,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/entity"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service/email"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/websocket"
 
 	"github.com/gin-gonic/gin"
@@ -62,6 +63,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.GET("/trafficHistory/:email", a.getTrafficHistory)
 	g.GET("/subLinks/:subId", a.getSubLinks)
 	g.GET("/links/:email", a.getClientLinks)
+	g.POST("/sendSub/:email", a.sendSubscriptionEmail)
 	g.POST("/happLink/:id", a.generateHappLink)
 
 	g.POST("/add", a.create)
@@ -768,6 +770,34 @@ func (a *ClientController) getClientLinks(c *gin.Context) {
 		return
 	}
 	jsonObj(c, links, nil)
+}
+
+// sendSubscriptionEmail mails the client its subscription guide; the reply
+// names the reason when the client's email field is not a mail address.
+func (a *ClientController) sendSubscriptionEmail(c *gin.Context) {
+	clientEmail, ok := clientEmailParam(c)
+	if !ok {
+		return
+	}
+	if subscriptionMailer == nil {
+		jsonMsg(c, I18nWeb(c, "pages.settings.smtpNotInitialized"), errors.New("email service not available"))
+		return
+	}
+	err := subscriptionMailer.Send(resolveHost(c), clientEmail)
+	key := "pages.clients.sendSubEmailFailed"
+	switch {
+	case err == nil:
+		key = "pages.clients.sendSubEmailSuccess"
+	case errors.Is(err, email.ErrSMTPDisabled):
+		key = "pages.clients.sendSubEmailSmtpDisabled"
+	case errors.Is(err, email.ErrRecipientInvalid):
+		key = "pages.clients.sendSubEmailInvalidAddress"
+	case errors.Is(err, email.ErrSubscriptionUnavailable):
+		key = "pages.clients.sendSubEmailNoSubscription"
+	case errors.Is(err, email.ErrSendTooSoon):
+		key = "pages.clients.sendSubEmailTooSoon"
+	}
+	jsonMsg(c, I18nWeb(c, key), err)
 }
 
 func (a *ClientController) generateHappLink(c *gin.Context) {

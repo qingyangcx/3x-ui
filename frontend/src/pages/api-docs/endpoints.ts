@@ -1955,6 +1955,13 @@ export const sections: readonly Section[] = [
         response:
           '{\n  "success": true,\n  "obj": [\n    "vless://uuid@host:443?...#user1"\n  ]\n}',
       },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/sendSub/:email',
+        summary:
+          "Email the client its subscription link with a usage guide: an HTML body (with an inline QR code of the link) and a plain-text alternative, adding the JSON and Clash links when those formats are enabled. Requires SMTP to be enabled, the client's email field to be a real mail address and a subscription ID; at most one send per client per minute. The log records the send without the link.",
+        params: [{ name: 'email', in: 'path', type: 'string', desc: 'Client email.' }],
+      },
     ],
   },
 
@@ -2370,9 +2377,19 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/setting/testSmtp',
         summary:
-          'Test SMTP connection with stage-by-stage reporting (connect, auth, send). Returns structured result with stage and message.',
+          'Test SMTP connection with stage-by-stage reporting (connect, auth, send). Returns structured result with stage and message. The test email goes to `to` when given, else the configured recipients, else the sender address.',
+        params: [
+          {
+            name: 'to',
+            in: 'body',
+            type: 'string',
+            desc: 'Test recipient address.',
+            optional: true,
+          },
+        ],
+        body: '{\n  "to": "ops@example.com"\n}',
         response:
-          '{\n  "success": true,\n  "stage": "send",\n  "msg": "Test email sent successfully"\n}',
+          '{\n  "success": true,\n  "stage": "send",\n  "msg": "smtpTestSuccess",\n  "obj": {\n    "stage": "send"\n  }\n}',
       },
       {
         method: 'POST',

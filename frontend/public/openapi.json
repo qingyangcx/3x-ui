@@ -13308,6 +13308,47 @@
         }
       }
     },
+    "/panel/api/clients/sendSub/{email}": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Email the client its subscription link with a usage guide: an HTML body (with an inline QR code of the link) and a plain-text alternative, adding the JSON and Clash links when those formats are enabled. Requires SMTP to be enabled, the client's email field to be a real mail address and a subscription ID; at most one send per client per minute. The log records the send without the link.",
+        "operationId": "post_panel_api_clients_sendSub_email",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/nodes/list": {
       "get": {
         "tags": [
@@ -16107,8 +16148,27 @@
         "tags": [
           "Settings"
         ],
-        "summary": "Test SMTP connection with stage-by-stage reporting (connect, auth, send). Returns structured result with stage and message.",
+        "summary": "Test SMTP connection with stage-by-stage reporting (connect, auth, send). Returns structured result with stage and message. The test email goes to `to` when given, else the configured recipients, else the sender address.",
         "operationId": "post_panel_api_setting_testSmtp",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "description": "Test recipient address."
+                  }
+                }
+              },
+              "example": {
+                "to": "ops@example.com"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful response",
@@ -16129,7 +16189,10 @@
                 "example": {
                   "success": true,
                   "stage": "send",
-                  "msg": "Test email sent successfully"
+                  "msg": "smtpTestSuccess",
+                  "obj": {
+                    "stage": "send"
+                  }
                 }
               }
             }

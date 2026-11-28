@@ -1,9 +1,7 @@
 package email
 
 import (
-	"bufio"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"net"
@@ -11,11 +9,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service/email/emailtest"
 )
 
 func TestBuildMessageIsRFC5322(t *testing.T) {
@@ -72,69 +70,10 @@ func TestBuildMessageFromWithoutName(t *testing.T) {
 	}
 }
 
-func startFakeSMTPServer(t *testing.T) (string, func() []string) {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-
-	var mu sync.Mutex
-	var lines []string
-	record := func(line string) {
-		mu.Lock()
-		defer mu.Unlock()
-		lines = append(lines, line)
-	}
-
-	go func() {
-		conn, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		reader := bufio.NewReader(conn)
-		fmt.Fprint(conn, "220 fake ready\r\n")
-		inData := false
-		for {
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				return
-			}
-			line = strings.TrimRight(line, "\r\n")
-			record(line)
-			if inData {
-				if line == "." {
-					inData = false
-					fmt.Fprint(conn, "250 ok\r\n")
-				}
-				continue
-			}
-			switch {
-			case strings.HasPrefix(line, "DATA"):
-				inData = true
-				fmt.Fprint(conn, "354 send\r\n")
-			case strings.HasPrefix(line, "QUIT"):
-				fmt.Fprint(conn, "221 bye\r\n")
-				return
-			default:
-				fmt.Fprint(conn, "250 ok\r\n")
-			}
-		}
-	}()
-
-	return ln.Addr().String(), func() []string {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]string(nil), lines...)
-	}
-}
-
 func TestSendUsesBareAddressFromNameAddrSmtpFrom(t *testing.T) {
 	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x-ui.db"))
 
-	addr, recordedLines := startFakeSMTPServer(t)
+	addr, messages := emailtest.StartServer(t)
 	host, portStr, err := net.SplitHostPort(addr)
 	if err != nil {
 		t.Fatal(err)
@@ -161,20 +100,19 @@ func TestSendUsesBareAddressFromNameAddrSmtpFrom(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 
-	var mailFrom, fromHeader string
-	for _, line := range recordedLines() {
-		if strings.HasPrefix(line, "MAIL FROM:") {
-			mailFrom = line
-		}
-		if strings.HasPrefix(line, "From: ") {
-			fromHeader = line
-		}
+	delivered := messages()
+	if len(delivered) != 1 {
+		t.Fatalf("delivered %d messages, want 1", len(delivered))
 	}
-	if want := "MAIL FROM:<panel@example.com>"; mailFrom != want {
-		t.Errorf("envelope sender = %q, want %q", mailFrom, want)
+	if want := "panel@example.com"; delivered[0].From != want {
+		t.Errorf("envelope sender = %q, want %q", delivered[0].From, want)
 	}
-	if want := `From: "3x-ui Panel" <panel@example.com>`; fromHeader != want {
-		t.Errorf("from header = %q, want %q", fromHeader, want)
+	parsed, err := mail.ReadMessage(strings.NewReader(delivered[0].Data))
+	if err != nil {
+		t.Fatalf("delivered data is not RFC 5322: %v", err)
+	}
+	if want := `"3x-ui Panel" <panel@example.com>`; parsed.Header.Get("From") != want {
+		t.Errorf("from header = %q, want %q", parsed.Header.Get("From"), want)
 	}
 }
 
@@ -193,7 +131,7 @@ func TestConnectionReportsMissingFrom(t *testing.T) {
 	mustSet("to", settingService.SetSmtpTo("admin@example.com"))
 	mustSet("encryption", settingService.SetSmtpEncryptionType("none"))
 
-	got := NewEmailService(settingService).TestConnection()
+	got := NewEmailService(settingService).TestConnection("")
 	want := SMTPTestResult{Success: false, Stage: "send", Message: "smtpFromNotConfigured"}
 	if got != want {
 		t.Errorf("TestConnection() = %+v, want %+v", got, want)

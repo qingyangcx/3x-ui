@@ -147,3 +147,9 @@
 .link-row-title-anchor:hover {
   text-decoration-color: var(--ant-color-primary);
 }
+
+.send-sub-email {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}

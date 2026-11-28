@@ -1,0 +1,80 @@
+{{- /* HTML body of the "send subscription by email" mail. Fields: .Title .ClientName
+       .SubURL .JsonURL .ClashURL .SupportURL .QRSrc (cid: of the inline QR PNG). */ -}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}订阅链接 / Subscription link</title>
+</head>
+<body style="margin:0;padding:24px 12px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:14px;line-height:1.7;color:#1f1f1f">
+<div style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:10px;padding:28px 28px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06)">
+
+<h1 style="font-size:20px;margin:0 0 4px">{{if .Title}}{{.Title}} · {{end}}订阅链接 / Subscription link</h1>
+<p style="margin:0 0 20px;color:#666">账户 / Account: <strong>{{.ClientName}}</strong></p>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">一、你的订阅链接 / Your subscription link</h2>
+<p>把下面的链接复制到客户端的「订阅」里，或直接用手机客户端扫描二维码。链接是你个人专用的，请勿转发。</p>
+<p style="color:#666">Paste the link below into your app's "Subscription" screen, or scan the QR code with a mobile app. The link is personal; please do not forward it.</p>
+<p style="word-break:break-all;background:#f6f8fa;border:1px solid #e5e7eb;border-radius:6px;padding:10px 12px;font-family:Menlo,Consolas,monospace;font-size:13px"><a href="{{.SubURL}}" style="color:#1677ff">{{.SubURL}}</a></p>
+{{- if .JsonURL}}
+<p style="word-break:break-all"><strong>JSON 订阅 / JSON subscription</strong><br><a href="{{.JsonURL}}" style="color:#1677ff">{{.JsonURL}}</a></p>
+{{- end}}
+{{- if .ClashURL}}
+<p style="word-break:break-all"><strong>Clash 订阅 / Clash subscription</strong><br><a href="{{.ClashURL}}" style="color:#1677ff">{{.ClashURL}}</a></p>
+{{- end}}
+<p style="text-align:center;margin:16px 0"><img src="{{.QRSrc}}" alt="QR code of the subscription link" width="240" height="240" style="width:240px;height:240px;border:1px solid #eee;border-radius:6px"></p>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">二、推荐客户端 / Recommended apps</h2>
+<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">
+<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;white-space:nowrap"><strong>Windows</strong></td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">v2rayN</td></tr>
+<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;white-space:nowrap"><strong>iOS / macOS</strong></td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">Shadowrocket（付费 / paid），或 Stash、Streisand</td></tr>
+<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;white-space:nowrap"><strong>Android</strong></td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">v2rayNG</td></tr>
+{{- if .ClashURL}}
+<tr><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;white-space:nowrap"><strong>Clash 系（可选）</strong></td><td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">Clash Verge Rev（Windows / macOS）、Clash Meta for Android、Stash（iOS）—— 使用上面的 Clash 订阅链接<br><span style="color:#666">Clash family (optional): use the Clash subscription link above.</span></td></tr>
+{{- end}}
+</table>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">三、导入订阅 / Import the subscription</h2>
+<ol style="padding-left:20px;margin:0">
+<li>复制上面的订阅链接（手机端也可直接扫描二维码）。</li>
+<li><strong>v2rayN</strong>：菜单「订阅分组」→「订阅分组设置」→「添加」，把链接粘贴到「地址 (url)」→ 确定；然后「订阅分组」→「更新订阅（不通过代理）」。</li>
+<li><strong>v2rayNG</strong>：右上角「+」→「扫描二维码」扫描上面的二维码；或左上角菜单「订阅分组设置」→「+」→ 粘贴链接 → 保存，再点右上角「⋮」→「更新订阅」。</li>
+<li><strong>Shadowrocket</strong>：首页右上角「+」→ 类型选「Subscribe」→ URL 粘贴链接 → 完成；或用首页左上角的扫码按钮扫描二维码。</li>
+<li><strong>Stash / Streisand</strong>：「订阅」页 →「添加 / 新建订阅」→ 粘贴链接 → 保存。</li>
+{{- if .ClashURL}}
+<li><strong>Clash Verge Rev</strong>：「订阅」页 → 粘贴 Clash 订阅链接 →「导入」。</li>
+{{- end}}
+</ol>
+<p style="color:#666;margin-top:8px">Copy the link (or scan the QR code on a phone), then add it as a subscription: v2rayN → Subscription group settings → Add → paste the URL → Update subscription; v2rayNG → "+" → Scan QR code, or Subscription settings → "+" → paste → Update; Shadowrocket → "+" → type "Subscribe" → paste the URL; Stash / Streisand → Subscriptions → Add.</p>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">四、更新订阅 / Update the subscription</h2>
+<p>节点有变动时不需要重新导入，在客户端里点一次「更新订阅」就能拿到最新节点。连不上时也请先更新订阅。</p>
+<ul style="padding-left:20px;margin:0">
+<li><strong>v2rayN</strong>：「订阅分组」→「更新订阅（不通过代理）」。</li>
+<li><strong>v2rayNG</strong>：右上角「⋮」→「更新订阅」。</li>
+<li><strong>Shadowrocket</strong>：首页下拉刷新，或长按订阅 →「更新」。</li>
+<li><strong>Stash / Streisand{{if .ClashURL}} / Clash 系{{end}}</strong>：订阅条目右侧的刷新按钮。</li>
+</ul>
+<p style="color:#666;margin-top:8px">When nodes change you do not need to re-import: tap "Update subscription" in the app (v2rayN: Subscription group → Update; v2rayNG: ⋮ → Update subscription; Shadowrocket: pull to refresh; others: the refresh button next to the subscription). Do this first whenever you cannot connect.</p>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">五、选择节点 / Choose a node</h2>
+<ul style="padding-left:20px;margin:0">
+<li><strong>手动选择</strong>：在节点列表里点选一个节点，再打开连接开关。</li>
+<li><strong>测延迟</strong>：v2rayN「测试」→「测试全部真连接延迟」；v2rayNG「⋮」→「测试全部配置真连接」；Shadowrocket 的「连通性测试」。优先选延迟低、稳定的节点。</li>
+<li><strong>自动选择</strong>：{{if .ClashURL}}Clash 系客户端（Clash Verge Rev、Stash 等）提供「自动选择」(url-test) 和「故障转移」(fallback) 分组，选中分组后会自动使用延迟最低的可用节点，并在节点故障时自动切换。{{else}}如果你的客户端提供「自动选择 / 故障转移」分组，选中分组即可自动使用延迟最低的可用节点，并在节点故障时自动切换。{{end}}</li>
+</ul>
+<p style="color:#666;margin-top:8px">Pick a node from the list and turn the connection on. Run a latency test first (v2rayN: Test → real-delay test on all; v2rayNG: ⋮ → test all configurations; Shadowrocket: connectivity test) and prefer a low, stable latency. {{if .ClashURL}}Clash-family apps also offer "auto select" (url-test) and "fallback" groups{{else}}If your app offers "auto select" / "fallback" groups, pick the group and it{{end}} switches to the fastest working node for you.</p>
+
+<h2 style="font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:1px solid #eee">六、常见问题 / FAQ</h2>
+<ul style="padding-left:20px;margin:0">
+<li><strong>连不上？</strong>先「更新订阅」，再测延迟换一个节点；确认手机 / 电脑的系统时间准确；关闭其它 VPN 或代理软件后重试。</li>
+<li><strong>可以把链接发给朋友吗？</strong>不可以。链接是你个人专用的，别人使用会消耗你的流量，并可能导致账户被停用。</li>
+<li><strong>还是不行？</strong>请联系管理员{{if .SupportURL}}：<a href="{{.SupportURL}}" style="color:#1677ff">{{.SupportURL}}</a>{{end}}，并说明使用的客户端和出现的提示。</li>
+</ul>
+<p style="color:#666;margin-top:8px">Cannot connect? Update the subscription first, then test latency and switch nodes; make sure the device clock is correct and other VPN apps are off. Do not share the link — it is personal, and use by others counts against your quota and may get the account disabled. Still failing? Contact the administrator{{if .SupportURL}} at {{.SupportURL}}{{end}} with your app name and the error shown.</p>
+
+<p style="margin:28px 0 0;color:#999;font-size:12px">此邮件由面板自动发送 / This message was sent automatically by the panel.</p>
+</div>
+</body>
+</html>

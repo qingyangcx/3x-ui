@@ -178,7 +178,7 @@ export class AllSetting {
   ldapDefaultLimitIP = 0;
   tgEnabledEvents = 'login.attempt,cpu.high';
   smtpEnable = false;
-  smtpHost = '';
+  smtpHost = 'smtp.gmail.com';
   smtpPort = 587;
   smtpUsername = '';
   smtpPassword = '';
