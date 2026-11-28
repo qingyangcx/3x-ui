@@ -4,8 +4,9 @@
 Reads the config read-only, logs in to the panel's REST API and creates one
 panel inbound per selected source inbound with the same protocol, clients
 (id/email/flow), stream settings, decryption and listen address.
-Secrets are never printed: dry-run output masks ids, and the final report
-shows email + sha256(id)[:12] per client.  Python 3.9+, stdlib only.
+Secrets are never printed: dry-run output masks ids, passwords, keys, seeds,
+shortIds and the WebSocket/HTTP path (first 2 chars + ****), and the final
+report shows email + sha256(id)[:12] per client.  Python 3.9+, stdlib only.
 """
 import argparse
 import getpass
@@ -20,17 +21,28 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-SECRET_KEYS = {"id", "password", "key", "privateKey", "secret", "psk", "auth", "preSharedKey"}
+# The ws/httpupgrade/xhttp path is a shared secret when the server is fronted
+# by a tunnel, so it is masked like a key.
+SECRET_KEYS = {"id", "password", "pass", "key", "privateKey", "secret", "psk", "auth", "preSharedKey",
+               "path", "shortIds", "shortId", "seed", "mldsa65Seed", "subId"}
 
 
 def mask(value):
     text = str(value)
-    return text[:4] + "****" if len(text) > 4 else "****"
+    return text[:2] + "****" if len(text) > 2 else "****"
+
+
+def masked_value(value):
+    if isinstance(value, str):
+        return mask(value) if value else value
+    if isinstance(value, list):
+        return [masked_value(v) for v in value]
+    return value
 
 
 def masked_copy(obj):
     if isinstance(obj, dict):
-        return {k: (mask(v) if k in SECRET_KEYS and isinstance(v, str) and v else masked_copy(v)) for k, v in obj.items()}
+        return {k: (masked_value(v) if k in SECRET_KEYS else masked_copy(v)) for k, v in obj.items()}
     if isinstance(obj, list):
         return [masked_copy(v) for v in obj]
     return obj

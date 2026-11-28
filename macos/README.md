@@ -109,7 +109,8 @@ target. If an inbound with the same port or remark already exists it is
 reported and skipped unless `--replace` (delete + add). The password comes from
 `--password`, `XUI_PASSWORD` or a prompt; `--web-base-path` / `XUI_WEB_BASE_PATH`
 for a non-root panel path; `--two-factor` for TOTP. Secrets are never printed:
-`--dry-run` masks ids (`1234****`) and the final report lists
+`--dry-run` masks ids, passwords, keys, seeds, `shortIds` and the ws path
+(`12****`) and the final report lists
 `email  sha256(id)[:12]` per client.
 
 ## Test on other ports first / 先在其他端口验证
