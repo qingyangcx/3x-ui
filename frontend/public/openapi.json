@@ -2817,6 +2817,57 @@
         ],
         "type": "object"
       },
+      "ClientTrafficHistory": {
+        "description": "ClientTrafficHistory is the traffic-history chart payload for one client.",
+        "properties": {
+          "email": {
+            "example": "user1@example.com",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ClientTrafficPoint"
+            },
+            "type": "array"
+          },
+          "range": {
+            "example": "24h",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "points",
+          "range"
+        ],
+        "type": "object"
+      },
+      "ClientTrafficPoint": {
+        "description": "ClientTrafficPoint is one bucket of a client's traffic-history curve.",
+        "properties": {
+          "down": {
+            "example": 2097152,
+            "format": "int64",
+            "type": "integer"
+          },
+          "t": {
+            "example": 1735689600,
+            "format": "int64",
+            "type": "integer"
+          },
+          "up": {
+            "example": 1048576,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "down",
+          "t",
+          "up"
+        ],
+        "type": "object"
+      },
       "ClientTrafficWindow": {
         "description": "ClientTrafficWindow is one closed traffic window of a client: usage zeroed at a\nreset or an auto-renewal; lifetime = SUM(rows) + live counters.",
         "properties": {
@@ -13032,6 +13083,79 @@
                         "up": 1048576
                       }
                     ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/trafficHistory/{email}": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "A client's traffic-history curve, behind the per-client chart icon. A background job snapshots each client's effective up/down delta (including any multi-node total) every 10 minutes; points are re-bucketed from whatever stored resolution underlies the requested range, with empty buckets filled with zeros so the curve stays continuous. Requires an admin token or a panel login session.",
+        "operationId": "get_panel_api_clients_trafficHistory_email",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "description": "Client email (unique across the panel).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "description": "24h (10-minute buckets), 7d (hourly), 30d or 1y (daily). Defaults to 24h.",
+            "schema": {
+              "type": "string",
+              "default": "24h",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "1y"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "$ref": "#/components/schemas/ClientTrafficHistory"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "email": "user1@example.com",
+                    "points": [
+                      {
+                        "down": 2097152,
+                        "t": 1735689600,
+                        "up": 1048576
+                      }
+                    ],
+                    "range": "24h"
                   }
                 }
               }

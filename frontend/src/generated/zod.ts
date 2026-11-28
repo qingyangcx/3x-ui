@@ -675,6 +675,20 @@ export const ClientTrafficSchema = z.object({
 });
 export type ClientTraffic = z.infer<typeof ClientTrafficSchema>;
 
+export const ClientTrafficHistorySchema = z.object({
+  email: z.string(),
+  points: z.array(z.lazy(() => ClientTrafficPointSchema)),
+  range: z.string(),
+});
+export type ClientTrafficHistory = z.infer<typeof ClientTrafficHistorySchema>;
+
+export const ClientTrafficPointSchema = z.object({
+  down: z.number().int(),
+  t: z.number().int(),
+  up: z.number().int(),
+});
+export type ClientTrafficPoint = z.infer<typeof ClientTrafficPointSchema>;
+
 export const ClientTrafficWindowSchema = z.object({
   at: z.number().int(),
   down: z.number().int(),

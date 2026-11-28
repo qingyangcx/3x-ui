@@ -1898,6 +1898,30 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/clients/trafficHistory/:email',
+        summary:
+          "A client's traffic-history curve, behind the per-client chart icon. A background job snapshots each client's effective up/down delta (including any multi-node total) every 10 minutes; points are re-bucketed from whatever stored resolution underlies the requested range, with empty buckets filled with zeros so the curve stays continuous. Requires an admin token or a panel login session.",
+        params: [
+          {
+            name: 'email',
+            in: 'path',
+            type: 'string',
+            desc: 'Client email (unique across the panel).',
+          },
+          {
+            name: 'range',
+            in: 'query',
+            type: 'string',
+            desc: '24h (10-minute buckets), 7d (hourly), 30d or 1y (daily). Defaults to 24h.',
+            optional: true,
+            defaultValue: '24h',
+            enum: ['24h', '7d', '30d', '1y'],
+          },
+        ],
+        responseSchema: 'ClientTrafficHistory',
+      },
+      {
+        method: 'GET',
         path: '/panel/api/clients/subLinks/:subId',
         summary:
           'Return every protocol URL (vless://, vmess://, trojan://, ss://, hysteria://, hy2://) for clients matching the subscription ID. Same result set as the configured subPath endpoint, but as a JSON array — no base64. When an inbound has streamSettings.externalProxy set, one URL is emitted per external proxy. Empty array when the subId has no enabled clients.',

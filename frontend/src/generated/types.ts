@@ -645,6 +645,18 @@ export interface ClientTraffic {
   uuid: string;
 }
 
+export interface ClientTrafficHistory {
+  email: string;
+  points: ClientTrafficPoint[];
+  range: string;
+}
+
+export interface ClientTrafficPoint {
+  down: number;
+  t: number;
+  up: number;
+}
+
 export interface ClientTrafficWindow {
   at: number;
   down: number;

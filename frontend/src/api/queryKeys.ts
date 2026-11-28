@@ -42,6 +42,8 @@ export const keys = {
     lastOnline: () => ['clients', 'lastOnline'] as const,
     groups: () => ['clients', 'groups'] as const,
     usageHistory: (email: string) => ['clients', 'usageHistory', email] as const,
+    trafficHistory: (email: string, range: string) =>
+      ['clients', 'trafficHistory', email, range] as const,
   },
   xray: {
     root: () => ['xray'] as const,

@@ -711,6 +711,22 @@ export const EXAMPLES: Record<string, unknown> = {
     "up": 1048576,
     "uuid": "e18c9a96-71bf-48d4-933f-8b9a46d4290c"
   },
+  "ClientTrafficHistory": {
+    "email": "user1@example.com",
+    "points": [
+      {
+        "down": 2097152,
+        "t": 1735689600,
+        "up": 1048576
+      }
+    ],
+    "range": "24h"
+  },
+  "ClientTrafficPoint": {
+    "down": 2097152,
+    "t": 1735689600,
+    "up": 1048576
+  },
   "ClientTrafficWindow": {
     "at": 1735689600000,
     "down": 2097152,

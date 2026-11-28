@@ -314,6 +314,15 @@ func renameClientHistoryTx(tx *gorm.DB, oldEmail, newEmail, source string) error
 	if err := tx.Model(&model.ClientTrafficWindow{}).Where("email = ?", oldEmail).Update("email", newEmail).Error; err != nil {
 		return err
 	}
+	for _, history := range []any{&model.ClientTrafficSample{}, &model.ClientTrafficBaseline{}} {
+		// An orphan the reaper has not reached yet would collide with the moved rows' keys.
+		if err := tx.Where("email = ?", newEmail).Delete(history).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(history).Where("email = ?", oldEmail).Update("email", newEmail).Error; err != nil {
+			return err
+		}
+	}
 	return logClientChangesTx(tx, []model.ClientChangeLog{{
 		Email: newEmail, Field: "name", OldValue: oldEmail, NewValue: newEmail, Source: source,
 	}})
@@ -325,6 +334,8 @@ var clientHistoryTables = []struct {
 }{
 	{&model.ClientTrafficWindow{}, "client_traffic_windows"},
 	{&model.ClientChangeLog{}, "client_change_logs"},
+	{&model.ClientTrafficSample{}, "client_traffic_samples"},
+	{&model.ClientTrafficBaseline{}, "client_traffic_baselines"},
 }
 
 // ReapOrphanClientHistory drops the history of emails no client holds any more: every
