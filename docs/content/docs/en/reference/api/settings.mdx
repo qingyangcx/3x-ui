@@ -42,8 +42,10 @@ _openapi:
       url: '#restart-the-entire-3x-ui-process-after-a-3-second-grace-period-the-connection-drops-immediately-the-panel-comes-back-online-5-10-seconds-later'
     - depth: 2
       title: Test SMTP connection with stage-by-stage reporting (connect, auth, send).
-        Returns structured result with stage and message.
-      url: '#test-smtp-connection-with-stage-by-stage-reporting-connect-auth-send-returns-structured-result-with-stage-and-message'
+        Returns structured result with stage and message. The test email goes to
+        `to` when given, else the configured recipients, else the sender
+        address.
+      url: '#test-smtp-connection-with-stage-by-stage-reporting-connect-auth-send-returns-structured-result-with-stage-and-message-the-test-email-goes-to-to-when-given-else-the-configured-recipients-else-the-sender-address'
     - depth: 2
       title: Test Telegram bot connection by sending a test message to the configured
         chat.
@@ -94,8 +96,10 @@ _openapi:
           seconds later.
         id: restart-the-entire-3x-ui-process-after-a-3-second-grace-period-the-connection-drops-immediately-the-panel-comes-back-online-5-10-seconds-later
       - content: Test SMTP connection with stage-by-stage reporting (connect, auth,
-          send). Returns structured result with stage and message.
-        id: test-smtp-connection-with-stage-by-stage-reporting-connect-auth-send-returns-structured-result-with-stage-and-message
+          send). Returns structured result with stage and message. The test
+          email goes to `to` when given, else the configured recipients, else
+          the sender address.
+        id: test-smtp-connection-with-stage-by-stage-reporting-connect-auth-send-returns-structured-result-with-stage-and-message-the-test-email-goes-to-to-when-given-else-the-configured-recipients-else-the-sender-address
       - content: Test Telegram bot connection by sending a test message to the
           configured chat.
         id: test-telegram-bot-connection-by-sending-a-test-message-to-the-configured-chat

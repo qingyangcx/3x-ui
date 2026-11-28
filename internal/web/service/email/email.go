@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net"
 	"net/mail"
@@ -91,11 +92,20 @@ func dialSMTP(addr, host string, timeout time.Duration, implicitTLS bool) (net.C
 	return conn, nil
 }
 
-// Send sends an HTML email to all configured recipients.
-func (s *EmailService) Send(subject, body string) error {
+// smtpTransport is the resolved SMTP configuration one delivery runs with.
+type smtpTransport struct {
+	host       string
+	addr       string
+	auth       smtp.Auth
+	from       string
+	fromName   string
+	encryption string
+}
+
+func (s *EmailService) transport() (*smtpTransport, error) {
 	host, err := s.settingService.GetSmtpHost()
 	if err != nil || host == "" {
-		return fmt.Errorf("smtp host not configured")
+		return nil, fmt.Errorf("smtp host not configured")
 	}
 	port, err := s.settingService.GetSmtpPort()
 	if err != nil || port <= 0 {
@@ -105,7 +115,6 @@ func (s *EmailService) Send(subject, body string) error {
 	password, _ := s.settingService.GetSmtpPassword()
 	fromAddr, _ := s.settingService.GetSmtpFrom()
 	fromName, _ := s.settingService.GetSmtpFromName()
-	toStr, _ := s.settingService.GetSmtpTo()
 	encryptionType, _ := s.settingService.GetSmtpEncryptionType()
 
 	from := fromAddr
@@ -113,17 +122,9 @@ func (s *EmailService) Send(subject, body string) error {
 		from = username
 	}
 	if from == "" {
-		return fmt.Errorf("smtp from not configured")
+		return nil, fmt.Errorf("smtp from not configured")
 	}
 	from, fromName = resolveFrom(from, fromName)
-
-	recipients := parseRecipients(toStr)
-	if len(recipients) == 0 {
-		return fmt.Errorf("no recipients configured")
-	}
-
-	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
-	msg := buildMessage(from, fromName, recipients, subject, body)
 
 	// Authenticate only when credentials are set. Go's PlainAuth refuses to run
 	// over the unencrypted "none" transport, so an open relay must use nil auth.
@@ -131,18 +132,43 @@ func (s *EmailService) Send(subject, body string) error {
 	if username != "" && password != "" {
 		auth = smtp.PlainAuth("", username, password, host)
 	}
+	return &smtpTransport{
+		host:       host,
+		addr:       net.JoinHostPort(host, fmt.Sprintf("%d", port)),
+		auth:       auth,
+		from:       from,
+		fromName:   fromName,
+		encryption: encryptionType,
+	}, nil
+}
 
-	// Wrap in a channel with timeout to prevent indefinite blocking
+// Send sends an HTML email to all configured recipients.
+func (s *EmailService) Send(subject, body string) error {
+	t, err := s.transport()
+	if err != nil {
+		return err
+	}
+	toStr, _ := s.settingService.GetSmtpTo()
+	recipients := parseRecipients(toStr)
+	if len(recipients) == 0 {
+		return fmt.Errorf("no recipients configured")
+	}
+	return s.deliver(t, recipients, buildMessage(t.from, t.fromName, recipients, subject, body))
+}
+
+// deliver runs the SMTP session on its own goroutine so a caller is never
+// blocked past the overall timeout even if the socket deadlines fail to fire.
+func (s *EmailService) deliver(t *smtpTransport, to []string, msg []byte) error {
 	type result struct{ err error }
 	ch := make(chan result, 1)
 	go func() {
-		switch encryptionType {
+		switch t.encryption {
 		case "tls":
-			ch <- result{s.sendWithTLS(addr, auth, from, recipients, msg, host)}
+			ch <- result{s.sendWithTLS(t.addr, t.auth, t.from, to, msg, t.host)}
 		case "starttls", "none":
-			ch <- result{s.sendPlain(addr, auth, from, recipients, msg, host)}
+			ch <- result{s.sendPlain(t.addr, t.auth, t.from, to, msg, t.host)}
 		default:
-			ch <- result{fmt.Errorf("unknown SMTP encryption type: %s", encryptionType)}
+			ch <- result{fmt.Errorf("unknown SMTP encryption type: %s", t.encryption)}
 		}
 	}()
 
@@ -154,8 +180,9 @@ func (s *EmailService) Send(subject, body string) error {
 	}
 }
 
-// TestConnection tests SMTP connection stage by stage and sends a test email.
-func (s *EmailService) TestConnection() SMTPTestResult {
+// TestConnection tests SMTP connection stage by stage and sends a test email
+// to the given address, else the configured recipients, else the sender.
+func (s *EmailService) TestConnection(to string) SMTPTestResult {
 	host, err := s.settingService.GetSmtpHost()
 	if err != nil || host == "" {
 		return SMTPTestResult{false, "connect", "smtpHostNotConfigured"}
@@ -180,9 +207,17 @@ func (s *EmailService) TestConnection() SMTPTestResult {
 	}
 	from, fromName = resolveFrom(from, fromName)
 
-	recipients := parseRecipients(toStr)
+	recipients := parseRecipients(to)
+	for _, r := range recipients {
+		if _, err := recipientAddress(r); err != nil {
+			return SMTPTestResult{false, "send", "smtpInvalidRecipient"}
+		}
+	}
 	if len(recipients) == 0 {
-		return SMTPTestResult{false, "send", "smtpNoRecipients"}
+		recipients = parseRecipients(toStr)
+	}
+	if len(recipients) == 0 {
+		recipients = []string{from}
 	}
 
 	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
@@ -415,26 +450,33 @@ func resolveFrom(from, fromName string) (string, string) {
 	return parsed.Address, fromName
 }
 
-func buildMessage(fromAddr, fromName string, to []string, subject, body string) []byte {
-	fromAddr = headerSanitizer.Replace(fromAddr)
-	fromName = headerSanitizer.Replace(fromName)
-	from := (&mail.Address{Name: fromName, Address: fromAddr}).String()
-
+func newMessageID(fromAddr string) string {
 	domain := "localhost"
 	if at := strings.LastIndex(fromAddr, "@"); at >= 0 && at+1 < len(fromAddr) {
 		domain = fromAddr[at+1:]
 	}
 	var token [16]byte
 	_, _ = rand.Read(token[:])
-	messageID := fmt.Sprintf("<%s@%s>", hex.EncodeToString(token[:]), domain)
+	return fmt.Sprintf("<%s@%s>", hex.EncodeToString(token[:]), domain)
+}
 
+// writeMessageHeader emits every header up to, but excluding, Content-Type.
+func writeMessageHeader(msg io.Writer, fromAddr, fromName string, to []string, subject string) {
+	fromAddr = headerSanitizer.Replace(fromAddr)
+	fromName = headerSanitizer.Replace(fromName)
+	from := (&mail.Address{Name: fromName, Address: fromAddr}).String()
+
+	fmt.Fprintf(msg, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
+	fmt.Fprintf(msg, "From: %s\r\n", from)
+	fmt.Fprintf(msg, "To: %s\r\n", strings.Join(to, ", "))
+	fmt.Fprintf(msg, "Message-ID: %s\r\n", newMessageID(fromAddr))
+	fmt.Fprintf(msg, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", subject))
+	_, _ = io.WriteString(msg, "MIME-Version: 1.0\r\n")
+}
+
+func buildMessage(fromAddr, fromName string, to []string, subject, body string) []byte {
 	var msg strings.Builder
-	fmt.Fprintf(&msg, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
-	fmt.Fprintf(&msg, "From: %s\r\n", from)
-	fmt.Fprintf(&msg, "To: %s\r\n", strings.Join(to, ", "))
-	fmt.Fprintf(&msg, "Message-ID: %s\r\n", messageID)
-	fmt.Fprintf(&msg, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", subject))
-	msg.WriteString("MIME-Version: 1.0\r\n")
+	writeMessageHeader(&msg, fromAddr, fromName, to, subject)
 	msg.WriteString("Content-Type: text/html; charset=utf-8\r\n")
 	msg.WriteString("\r\n")
 	msg.WriteString(body)

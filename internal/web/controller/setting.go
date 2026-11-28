@@ -49,6 +49,11 @@ type validateRegexForm struct {
 	Regex string `json:"regex" form:"regex"`
 }
 
+// testSmtpForm names an optional recipient for the test mail.
+type testSmtpForm struct {
+	To string `json:"to" form:"to"`
+}
+
 // SettingController handles settings and user management operations.
 type SettingController struct {
 	settingService  service.SettingService
@@ -325,14 +330,22 @@ func (a *SettingController) testSmtp(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.settings.smtpNotInitialized"), errors.New("email service not available"))
 		return
 	}
+	form := &testSmtpForm{}
+	if c.Request.ContentLength != 0 {
+		if err := c.ShouldBind(form); err != nil {
+			jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
+			return
+		}
+	}
 	logger.Info("SMTP test: starting...")
-	result := emailService.TestConnection()
+	result := emailService.TestConnection(strings.TrimSpace(form.To))
 	if !result.Success {
 		logger.Warning("SMTP test failed at", result.Stage+":", result.Message)
 		c.JSON(200, gin.H{
 			"success": false,
 			"stage":   result.Stage,
 			"msg":     result.Message,
+			"obj":     gin.H{"stage": result.Stage},
 		})
 		return
 	}
@@ -341,6 +354,7 @@ func (a *SettingController) testSmtp(c *gin.Context) {
 		"success": true,
 		"stage":   result.Stage,
 		"msg":     result.Message,
+		"obj":     gin.H{"stage": result.Stage},
 	})
 }
 
@@ -411,10 +425,20 @@ var reloadTgbotFunc func()
 func SetReloadTgbotFunc(fn func()) { reloadTgbotFunc = fn }
 
 // emailService is set from web layer.
-var emailService *email.EmailService
+var (
+	emailService       *email.EmailService
+	subscriptionMailer *email.SubscriptionMailer
+)
 
-// SetEmailService registers the email service for test endpoints.
-func SetEmailService(s *email.EmailService) { emailService = s }
+// SetEmailService registers the email service for the test endpoint and the
+// per-client subscription mailer; nil disables both.
+func SetEmailService(s *email.EmailService) {
+	emailService = s
+	subscriptionMailer = nil
+	if s != nil {
+		subscriptionMailer = email.NewSubscriptionMailer(service.SettingService{}, service.ClientService{}, s)
+	}
+}
 
 // reloadDiscordFunc is wired from the web layer to reschedule or cancel Discord notify job.
 var reloadDiscordFunc func()

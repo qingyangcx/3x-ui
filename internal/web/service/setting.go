@@ -265,7 +265,7 @@ var defaultValueMap = map[string]string{
 
 	// Email (SMTP) notifications
 	"smtpEnable":         "false",
-	"smtpHost":           "",
+	"smtpHost":           "smtp.gmail.com",
 	"smtpPort":           "587",
 	"smtpUsername":       "",
 	"smtpPassword":       "",

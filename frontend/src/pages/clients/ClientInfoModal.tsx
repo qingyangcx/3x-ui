@@ -7,6 +7,7 @@ import {
   CopyOutlined,
   DownloadOutlined,
   EyeOutlined,
+  MailOutlined,
   QrcodeOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
@@ -137,6 +138,7 @@ export default function ClientInfoModal({
     resetHwids,
   } = useClientHwids(client?.email);
   const [hwidsModalOpen, setHwidsModalOpen] = useState(false);
+  const [sendingSubEmail, setSendingSubEmail] = useState(false);
   const [downloadingFormat, setDownloadingFormat] = useState<
     keyof typeof SUBSCRIPTION_DOWNLOAD_NAMES | null
   >(null);
@@ -251,6 +253,16 @@ export default function ClientInfoModal({
       messageApi.error(t('somethingWentWrong'));
     } finally {
       setDownloadingFormat(null);
+    }
+  }
+
+  async function sendSubscriptionEmail() {
+    if (!client?.email) return;
+    setSendingSubEmail(true);
+    try {
+      await HttpUtil.post(`/panel/api/clients/sendSub/${encodeURIComponent(client.email)}`);
+    } finally {
+      setSendingSubEmail(false);
     }
   }
 
@@ -745,6 +757,15 @@ export default function ClientInfoModal({
                     </div>
                   </div>
                 )}
+                <div className="send-sub-email">
+                  <Button
+                    icon={<MailOutlined aria-hidden />}
+                    loading={sendingSubEmail}
+                    onClick={() => void sendSubscriptionEmail()}
+                  >
+                    {t('pages.clients.sendSubEmail')}
+                  </Button>
+                </div>
               </>
             )}
 

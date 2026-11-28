@@ -22,11 +22,16 @@ interface SmtpTestResult {
   msg: string;
 }
 
+interface SmtpTestStage {
+  stage?: string;
+}
+
 export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<SmtpTestResult | null>(null);
+  const [testRecipient, setTestRecipient] = useState('');
 
   const stageLabel: Record<string, string> = {
     connect: t('pages.settings.smtpStageConnect'),
@@ -38,8 +43,12 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
     setTestLoading(true);
     setTestResult(null);
     try {
-      const res = (await HttpUtil.post('/panel/api/setting/testSmtp')) as SmtpTestResult;
-      setTestResult(res);
+      const res = await HttpUtil.post<SmtpTestStage>(
+        '/panel/api/setting/testSmtp',
+        { to: testRecipient.trim() },
+        { silent: true },
+      );
+      setTestResult({ success: res.success, stage: res.obj?.stage, msg: res.msg });
     } catch (e: unknown) {
       setTestResult({
         success: false,
@@ -186,14 +195,23 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
               </SettingListItem>
 
               <Space orientation="vertical" size={8} style={{ width: '100%', marginTop: 16 }}>
-                <Button
-                  type="primary"
-                  icon={<SendOutlined aria-hidden />}
-                  loading={testLoading}
-                  onClick={handleTestSmtp}
-                >
-                  {t('pages.settings.testSmtp')}
-                </Button>
+                <Space.Compact style={{ width: '100%' }}>
+                  <Input
+                    value={testRecipient}
+                    placeholder={t('pages.settings.smtpTestRecipient')}
+                    aria-label={t('pages.settings.smtpTestRecipient')}
+                    onChange={(e) => setTestRecipient(e.target.value)}
+                    onPressEnter={handleTestSmtp}
+                  />
+                  <Button
+                    type="primary"
+                    icon={<SendOutlined aria-hidden />}
+                    loading={testLoading}
+                    onClick={handleTestSmtp}
+                  >
+                    {t('pages.settings.testSmtp')}
+                  </Button>
+                </Space.Compact>
                 {testResult && (
                   <Alert
                     type={testResult.success ? 'success' : 'error'}
@@ -202,7 +220,9 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
                         t('pages.settings.' + testResult.msg)
                       ) : (
                         <span>
-                          <b>{stageLabel[testResult.stage || ''] || testResult.stage}:</b>{' '}
+                          {testResult.stage && (
+                            <b>{stageLabel[testResult.stage] || testResult.stage}:</b>
+                          )}{' '}
                           {t('pages.settings.' + testResult.msg)}
                         </span>
                       )
