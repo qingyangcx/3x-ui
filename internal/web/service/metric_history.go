@@ -92,9 +92,9 @@ type series struct {
 	tiers []*tierBuf
 }
 
-func newSeries() *series {
-	s := &series{tiers: make([]*tierBuf, len(metricTiers))}
-	for i, spec := range metricTiers {
+func newSeries(ladder []tierSpec) *series {
+	s := &series{tiers: make([]*tierBuf, len(ladder))}
+	for i, spec := range ladder {
 		s.tiers[i] = &tierBuf{resolution: spec.resolution, capacity: spec.capacity}
 	}
 	return s
@@ -135,7 +135,7 @@ func (h *metricHistory) append(metric string, t time.Time, v float64) {
 	defer h.mu.Unlock()
 	s := h.series[metric]
 	if s == nil {
-		s = newSeries()
+		s = newSeries(metricTiers)
 		h.series[metric] = s
 	}
 	s.add(t.Unix(), v)
@@ -159,7 +159,6 @@ func (h *metricHistory) aggregate(metric string, bucketSeconds int, maxPoints in
 		return empty
 	}
 	span := int64(bucketSeconds) * int64(maxPoints)
-	cutoff := time.Now().Unix() - span
 
 	h.mu.Lock()
 	s := h.series[metric]
@@ -170,6 +169,21 @@ func (h *metricHistory) aggregate(metric string, bucketSeconds int, maxPoints in
 	raw := s.pickTier(span).readSamples()
 	h.mu.Unlock()
 
+	means := bucketMeans(raw, bucketSeconds, maxPoints, time.Now().Unix())
+	if len(means) == 0 {
+		return empty
+	}
+	out := make([]map[string]any, len(means))
+	for i, m := range means {
+		out[i] = map[string]any{"t": m.T, "v": m.V}
+	}
+	return out
+}
+
+// bucketMeans averages the samples of the last bucketSeconds*maxPoints seconds
+// before now into at most maxPoints buckets aligned to absolute Unix seconds.
+func bucketMeans(raw []MetricSample, bucketSeconds int, maxPoints int, now int64) []MetricSample {
+	cutoff := now - int64(bucketSeconds)*int64(maxPoints)
 	startIdx := len(raw)
 	for i, r := range slices.Backward(raw) {
 		if r.T < cutoff {
@@ -179,12 +193,12 @@ func (h *metricHistory) aggregate(metric string, bucketSeconds int, maxPoints in
 	}
 	tmp := raw[startIdx:]
 	if len(tmp) == 0 {
-		return empty
+		return nil
 	}
 
 	bSize := int64(bucketSeconds)
 	curBucket := (tmp[0].T / bSize) * bSize
-	var out []map[string]any
+	var out []MetricSample
 	var acc []float64
 	flush := func(ts int64) {
 		if len(acc) == 0 {
@@ -194,7 +208,7 @@ func (h *metricHistory) aggregate(metric string, bucketSeconds int, maxPoints in
 		for _, v := range acc {
 			sum += v
 		}
-		out = append(out, map[string]any{"t": ts, "v": sum / float64(len(acc))})
+		out = append(out, MetricSample{T: ts, V: sum / float64(len(acc))})
 		acc = acc[:0]
 	}
 	for _, p := range tmp {
@@ -208,9 +222,6 @@ func (h *metricHistory) aggregate(metric string, bucketSeconds int, maxPoints in
 	flush(curBucket)
 	if len(out) > maxPoints {
 		out = out[len(out)-maxPoints:]
-	}
-	if out == nil {
-		return empty
 	}
 	return out
 }
@@ -252,7 +263,7 @@ func (h *metricHistory) restore(data map[string]persistedSeries) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for k, ps := range data {
-		s := newSeries()
+		s := newSeries(metricTiers)
 		for _, pt := range ps.Tiers {
 			for _, tb := range s.tiers {
 				if tb.resolution != pt.Resolution {
