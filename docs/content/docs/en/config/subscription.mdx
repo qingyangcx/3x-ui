@@ -80,8 +80,18 @@ and Shadowsocks nodes and excludes VLESS, Hysteria2, Reality, XHTTP,
 HTTPUpgrade, and Shadowsocks 2022. If no compatible node exists, it returns an
 explicit `422` response instead of a YAML profile the client cannot import.
 To avoid Mihomo-only syntax entering the legacy profile, this endpoint always
-uses its minimal `PROXY` group and `MATCH,PROXY` rule and ignores custom Clash
-routing settings.
+uses the generated `PROXY` and `AUTO` groups and the `MATCH,PROXY` rule and
+ignores custom Clash routing settings.
+
+Every Clash profile carries two generated groups. `PROXY` (`select`, the target
+of the default `MATCH,PROXY` rule) lists `AUTO` first, then each of the
+client's nodes, then `DIRECT`. `AUTO` (`url-test` against
+`http://www.gstatic.com/generate_204` every 300 s, tolerance 50 ms) lists
+exactly the client's nodes, even when there is only one, so custom rules can
+target `AUTO` directly. A remote Clash routing source that defines its own
+`PROXY` or `AUTO` group replaces the generated group of that name, and a
+replaced `AUTO` is also dropped from the generated `PROXY`. Custom Clash rules
+entered as YAML with a `proxy-groups` key replace both generated groups.
 
 If an administrator has already assigned `/mihomo/` or `/clash-legacy/` to a
 different configurable subscription path, that existing path is preserved and

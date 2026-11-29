@@ -466,13 +466,7 @@ func normalizeClashRouting(body []byte) (string, map[string]any, error) {
 	if !hasSupportedKey {
 		return "", nil, errors.New("Clash routing response has no supported routing keys")
 	}
-	base := map[string]any{
-		"proxies": []map[string]any{{"name": "validation-node", "type": "vless"}},
-		"proxy-groups": []map[string]any{{
-			"name": "PROXY", "type": "select", "proxies": []string{"validation-node", "DIRECT"},
-		}},
-		"rules": []string{"MATCH,PROXY"},
-	}
+	base := newClashConfig([]map[string]any{{"name": "validation-node", "type": "vless"}})
 	if err := mergeRemoteClashRules(base, document, false); err != nil {
 		return "", nil, fmt.Errorf("invalid remote Clash routing schema: %w", err)
 	}

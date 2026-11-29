@@ -177,7 +177,7 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 		return "", header, nil
 	}
 
-	config := newClashConfig(proxies, true)
+	config := newClashConfig(proxies)
 
 	// Custom Clash routing can inject Mihomo-only groups, rules, providers or a
 	// top-level proxies key — exactly what the legacy filter just removed.
@@ -202,35 +202,56 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 	return string(finalYAML), header, nil
 }
 
-func newClashConfig(proxies []map[string]any, allowDirect bool) map[string]any {
+const (
+	clashSelectGroup = "PROXY"
+	clashAutoGroup   = "AUTO"
+	// clashGroupsListingEachNode counts the generated groups that repeat every node name.
+	clashGroupsListingEachNode = 2
+)
+
+// newClashConfig puts AUTO (url-test over the very nodes PROXY offers, minus DIRECT) first
+// in PROXY; a lone node still gets AUTO so every profile, legacy included, has one shape.
+func newClashConfig(proxies []map[string]any) map[string]any {
 	ensureUniqueProxyNames(proxies)
-	proxyNames := make([]string, 0, len(proxies)+1)
+	nodeNames := make([]string, 0, len(proxies))
 	for _, proxy := range proxies {
 		if isDummyProxy(proxy) && len(proxies) > 1 {
 			continue
 		}
 		if name, ok := proxy["name"].(string); ok && name != "" {
-			proxyNames = append(proxyNames, name)
+			nodeNames = append(nodeNames, name)
 		}
 	}
-	if allowDirect {
-		proxyNames = append(proxyNames, "DIRECT")
-	}
+	selectable := make([]string, 0, len(nodeNames)+2)
+	selectable = append(selectable, clashAutoGroup)
+	selectable = append(selectable, nodeNames...)
+	selectable = append(selectable, "DIRECT")
 
-	config := map[string]any{
+	return map[string]any{
 		"proxies": proxies,
-		"proxy-groups": []map[string]any{{
-			"name":    "PROXY",
-			"type":    "select",
-			"proxies": proxyNames,
-		}},
-		"rules": []string{"MATCH,PROXY"},
+		"proxy-groups": []map[string]any{
+			{"name": clashSelectGroup, "type": "select", "proxies": selectable},
+			{
+				"name": clashAutoGroup, "type": "url-test", "proxies": nodeNames,
+				"url": "http://www.gstatic.com/generate_204", "interval": 300, "tolerance": 50,
+			},
+		},
+		"rules": []string{"MATCH," + clashSelectGroup},
 	}
+}
 
-	if !allowDirect {
-		config["mode"] = "rule"
+// newClashRejectionConfig routes everything to the one status node, with no DIRECT
+// escape and no AUTO group probing an address that is unreachable by design.
+func newClashRejectionConfig(node map[string]any) map[string]any {
+	name, _ := node["name"].(string)
+	return map[string]any{
+		"mode":    "rule",
+		"proxies": []map[string]any{node},
+		"proxy-groups": []map[string]any{{
+			"name": clashSelectGroup, "type": "select", "proxies": []string{name},
+		}},
+		"rules": []string{"MATCH," + clashSelectGroup},
 	}
-	return config
 }
 
 func legacyClashProxies(proxies []map[string]any) []map[string]any {
@@ -333,12 +354,10 @@ func legacyShadowsocksCipher(value any) string {
 	}
 }
 
-// ensureUniqueProxyNames keeps every proxy "name" non-empty and unique:
-// mihomo rejects the whole config on a duplicate name (the empty string
-// genRemark returns for a remark-less inbound counts), vanishing the Clash
-// profile on refresh. See issue #4641.
+// ensureUniqueProxyNames keeps every proxy "name" non-empty and unique, also against
+// the generated group names: mihomo rejects the whole config on a duplicate (#4641).
 func ensureUniqueProxyNames(proxies []map[string]any) {
-	seen := make(map[string]struct{}, len(proxies))
+	seen := map[string]struct{}{clashSelectGroup: {}, clashAutoGroup: {}}
 	for i, proxy := range proxies {
 		base, _ := proxy["name"].(string)
 		if base == "" {
@@ -1711,9 +1730,37 @@ func mergeClashProxyGroups(baseValue any, remoteGroups []any) []any {
 		if _, replaced := seen[name]; replaced {
 			continue
 		}
-		merged = append(merged, baseByName[name])
+		merged = append(merged, dropReplacedGroupRefs(baseByName[name], baseByName, seen))
 	}
 	return merged
+}
+
+// dropReplacedGroupRefs keeps a panel group off a remote group of the same name: a
+// remote AUTO may route back through PROXY, and Mihomo rejects the whole loop.
+func dropReplacedGroupRefs(group any, baseByName map[string]any, remoteNames map[string]struct{}) any {
+	typed, ok := group.(map[string]any)
+	if !ok {
+		return group
+	}
+	members, ok := asAnySlice(typed["proxies"])
+	if !ok {
+		return group
+	}
+	kept := make([]any, 0, len(members))
+	for _, member := range members {
+		name, _ := member.(string)
+		_, panelGroup := baseByName[name]
+		_, replaced := remoteNames[name]
+		if !panelGroup || !replaced {
+			kept = append(kept, member)
+		}
+	}
+	if len(kept) == len(members) {
+		return group
+	}
+	clone := cloneMap(typed)
+	clone["proxies"] = kept
+	return clone
 }
 
 func clashProxyGroupName(value any) string {

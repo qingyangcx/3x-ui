@@ -242,7 +242,7 @@ func TestSubClash_InfoNode_ProxyGroupOrder_DoesNotDefaultToDummy(t *testing.T) {
 	if strings.Contains(out, "user1@test.com|active") && strings.Contains(out, "proxies:\n  - user1@test.com|active") {
 		t.Fatalf("PROXY group must NOT contain dummy info node as member, got:\n%s", out)
 	}
-	if !strings.Contains(out, "proxies:\n  - Germany-VLESS\n  - DIRECT") {
+	if !strings.Contains(out, "proxies:\n  - AUTO\n  - Germany-VLESS\n  - DIRECT") {
 		t.Fatalf("expected real proxy Germany-VLESS in PROXY group, got:\n%s", out)
 	}
 }

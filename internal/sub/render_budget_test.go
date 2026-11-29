@@ -32,8 +32,8 @@ func renderedSubscriptionSizes(t *testing.T, subId string) map[string]int {
 	return map[string]int{"raw": len(strings.Join(links, "\n")), "json": len(jsonBody), "clash": len(clashBody)}
 }
 
-// The final documents indent the booked JSON configs again and list every Clash
-// proxy name a second time in the PROXY group, hence the factor of two.
+// The final JSON documents indent the booked configs again, hence the factor of two;
+// Clash books its group listings up front.
 func assertBoundedSubscription(t *testing.T, subId string) {
 	t.Helper()
 	for format, size := range renderedSubscriptionSizes(t, subId) {
