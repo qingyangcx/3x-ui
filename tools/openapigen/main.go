@@ -133,6 +133,8 @@ func run(root, outDir string) error {
 				"ClientNodeUsage",
 				"ClientTrafficHistory",
 				"ClientTrafficPoint",
+				"ClientSpeedSeries",
+				"ClientSpeedPoint",
 				"SubBalancerWithProblems",
 				"SubBalancerProblem",
 			),

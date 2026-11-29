@@ -28,6 +28,7 @@ import OverviewActionBar from './OverviewActionBar';
 import VitalTile from './VitalTile';
 import ThroughputCard from './ThroughputCard';
 import ConnectionsCard from './ConnectionsCard';
+import ClientSpeedCard from './ClientSpeedCard';
 import SystemStrip from './SystemStrip';
 import { mean, peak, useOverviewHistory } from './useOverviewHistory';
 import type { OverviewRange } from './OverviewRangeSelect';
@@ -342,6 +343,8 @@ export default function IndexPage() {
                       onRangeChange={setHistoryRange}
                     />
                   </div>
+
+                  <ClientSpeedCard isMobile={isMobile} />
 
                   <SystemStrip
                     status={status}

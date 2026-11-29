@@ -330,6 +330,12 @@
   text-align: end;
 }
 
+.ov-client-legend {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+
 .ov-legend-label {
   display: flex;
   align-items: center;

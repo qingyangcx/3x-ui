@@ -524,6 +524,22 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/server/clientSpeedHistory/:bucket',
+        summary:
+          'Per-client download speed (bytes/s) for the overview chart: up to 60 bucket means per client that moved bytes since the panel started, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory for up to 7 days; empty after a panel restart. Requires an admin session or full API token.',
+        params: [
+          {
+            name: 'bucket',
+            in: 'path',
+            type: 'number',
+            desc: 'Bucket size in seconds. Allowed: 2, 5, 30, 60, 180, 360, 720, 1440, 2880, 10080. The overview uses 60 (1h), 360 (6h), 1440 (24h) and 10080 (7d).',
+          },
+        ],
+        responseSchema: 'ClientSpeedSeries',
+        responseSchemaArray: true,
+      },
+      {
+        method: 'GET',
         path: '/panel/api/server/xrayMetricsState',
         summary:
           'Xray runtime metrics state — whether the xray config has a `metrics` block, which expvar keys are flowing, and the current snapshot values for each. Returns an empty state when metrics are not configured.',
