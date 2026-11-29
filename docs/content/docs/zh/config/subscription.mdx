@@ -52,15 +52,48 @@ Clash Verge Rev、Mihomo 及其他仍在维护的 Mihomo 客户端应使用
 Shadowsocks 节点，并排除 VLESS、Hysteria2、Reality、XHTTP、HTTPUpgrade
 和 Shadowsocks 2022。如果没有任何兼容节点，端点会明确返回 `422`，而不是返回一份无法导入的 YAML。
 为避免 Mihomo 专用语法进入旧版配置，此端点始终使用生成的 `PROXY` 与 `AUTO`
-策略组及 `MATCH,PROXY` 规则，并忽略自定义 Clash 路由设置。
+策略组及下文的经典默认规则，并忽略自定义 Clash 路由设置。
 
-每份 Clash 配置都带有两个生成的策略组。`PROXY`（`select`，默认 `MATCH,PROXY`
+每份 Clash 配置都带有两个生成的策略组。`PROXY`（`select`，末尾 `MATCH,PROXY`
 规则的目标）依次列出 `AUTO`、该客户端的各个节点和 `DIRECT`。`AUTO`（`url-test`，
 每 300 秒测试 `http://www.gstatic.com/generate_204`，容差 50 ms）只列出该客户端
 的节点，即使只有一个节点也会生成，因此自定义规则可以直接指向 `AUTO`。远程 Clash
 路由源若定义了同名的 `PROXY` 或 `AUTO` 策略组，会替换对应的生成组；被替换的
 `AUTO` 也会从生成的 `PROXY` 中移除。以带 `proxy-groups` 键的 YAML 填写的自定义
 Clash 规则会替换这两个生成组。
+
+### 默认 Clash 分流规则
+
+除非自定义路由提供了规则，每份 Clash 配置都自带一套面向中国大陆客户端的分流规则：
+
+```yaml
+rules:
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve      # 另含 100.64/10、127/8、169.254/16、
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve  # 172.16/12、::1、fc00::/7、fe80::/10
+  - GEOSITE,category-ads-all,REJECT           # 仅 Mihomo
+  - GEOSITE,private,DIRECT                    # 仅 Mihomo
+  - GEOSITE,cn,DIRECT                         # 仅 Mihomo
+  - GEOIP,CN,DIRECT
+  - MATCH,PROXY
+```
+
+- **Mihomo**（`subClashPath`、`/mihomo/`）获得完整列表。配置还会设置
+  `geox-url`，让客户端从
+  [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat) 的
+  jsDelivr 镜像（`https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/…`）
+  下载 `geoip.dat`、`geosite.dat` 和 `country.mmdb`：Mihomo 默认的 GitHub
+  下载地址在中国大陆经常无法访问，而缺少数据库会导致客户端拒绝加载配置。
+  Clash Verge Rev 自带这些数据库，因此即使尚未下载，其 `GEOSITE`/`GEOIP` 规则也能生效。
+- **旧版 Clash**（`/clash-legacy/`）既不支持 `GEOSITE` 也不支持 `geox-url`，
+  因此只包含私有网段、`GEOIP,CN,DIRECT`（使用内核自带的国家数据库）和
+  `MATCH,PROXY`。
+- **自定义路由优先。** 开启 `subClashEnableRouting` 后，只要本地规则、YAML
+  模板中的 `rules` 或远程路由源的 `rules` 提供了任何规则，就按
+  [路由配置](/docs/config/routing-profiles) 中的方式使用这些规则（与单独的
+  `MATCH,PROXY` 合并），绝不与默认规则混合。只设置了 `proxy-groups` 的 YAML
+  模板仍使用默认规则；若其策略组中不再有 `PROXY`，则回退为 `MATCH,PROXY`。
+- 已过期或流量耗尽的订阅（只剩状态节点）以及设备数超限的拒绝配置仍只有一条
+  `MATCH,PROXY` 规则。
 
 如果管理员已经把 `/mihomo/` 或 `/clash-legacy/` 分配给其他可配置订阅路径，
 系统会保留原有路径，并在启动时记录警告、跳过发生冲突的别名。

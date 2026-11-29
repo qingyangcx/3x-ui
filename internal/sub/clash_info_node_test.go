@@ -2,6 +2,7 @@ package sub
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -130,6 +131,10 @@ func TestSubClash_InfoNode_Expired(t *testing.T) {
 	}
 	if strings.Contains(out, "Germany-VLESS") {
 		t.Fatalf("expired subscription must NOT contain working inbound, got:\n%s", out)
+	}
+	// Split routing around a node that cannot carry traffic would hide the expiry.
+	if rules := parseClashRulesProfile(t, out).Rules; !slices.Equal(rules, []string{"MATCH,PROXY"}) {
+		t.Fatalf("expired-only rules = %v, want [MATCH,PROXY]", rules)
 	}
 }
 

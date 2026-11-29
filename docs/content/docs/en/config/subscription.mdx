@@ -80,11 +80,11 @@ and Shadowsocks nodes and excludes VLESS, Hysteria2, Reality, XHTTP,
 HTTPUpgrade, and Shadowsocks 2022. If no compatible node exists, it returns an
 explicit `422` response instead of a YAML profile the client cannot import.
 To avoid Mihomo-only syntax entering the legacy profile, this endpoint always
-uses the generated `PROXY` and `AUTO` groups and the `MATCH,PROXY` rule and
-ignores custom Clash routing settings.
+uses the generated `PROXY` and `AUTO` groups and the classic default rules
+below, and ignores custom Clash routing settings.
 
 Every Clash profile carries two generated groups. `PROXY` (`select`, the target
-of the default `MATCH,PROXY` rule) lists `AUTO` first, then each of the
+of the final `MATCH,PROXY` rule) lists `AUTO` first, then each of the
 client's nodes, then `DIRECT`. `AUTO` (`url-test` against
 `http://www.gstatic.com/generate_204` every 300 s, tolerance 50 ms) lists
 exactly the client's nodes, even when there is only one, so custom rules can
@@ -92,6 +92,44 @@ target `AUTO` directly. A remote Clash routing source that defines its own
 `PROXY` or `AUTO` group replaces the generated group of that name, and a
 replaced `AUTO` is also dropped from the generated `PROXY`. Custom Clash rules
 entered as YAML with a `proxy-groups` key replace both generated groups.
+
+### Default Clash routing rules
+
+Unless custom routing supplies rules, every Clash profile ships a split-tunnel
+rule set aimed at clients in mainland China:
+
+```yaml
+rules:
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve      # also 100.64/10, 127/8, 169.254/16,
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve  # 172.16/12, ::1, fc00::/7, fe80::/10
+  - GEOSITE,category-ads-all,REJECT           # Mihomo only
+  - GEOSITE,private,DIRECT                    # Mihomo only
+  - GEOSITE,cn,DIRECT                         # Mihomo only
+  - GEOIP,CN,DIRECT
+  - MATCH,PROXY
+```
+
+- **Mihomo** (`subClashPath`, `/mihomo/`) gets the full list. The profile also
+  sets `geox-url` so the client downloads `geoip.dat`, `geosite.dat` and
+  `country.mmdb` from the jsDelivr mirror of
+  [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)
+  (`https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/…`):
+  Mihomo's default GitHub download URLs are often unreachable from mainland
+  China, and a missing database makes the client refuse the profile. Clash
+  Verge Rev bundles these databases, so its `GEOSITE`/`GEOIP` rules work even
+  before the first download.
+- **Legacy Clash** (`/clash-legacy/`) understands neither `GEOSITE` nor
+  `geox-url`, so it gets only the private-network CIDRs, `GEOIP,CN,DIRECT`
+  (from the core's bundled country database) and `MATCH,PROXY`.
+- **Custom routing wins.** When `subClashEnableRouting` is on and the local
+  rules, the YAML template's `rules`, or a remote source's `rules` supply any
+  rule, those rules are used exactly as described in
+  [routing profiles](/docs/config/routing-profiles), merged with the bare
+  `MATCH,PROXY` and never mixed with the defaults. A YAML template that sets
+  only `proxy-groups` keeps the defaults, unless its groups no longer include
+  a `PROXY` group, in which case the profile falls back to `MATCH,PROXY`.
+- An expired or depleted subscription (only the status node is left) and the
+  device-limit rejection profile keep the single `MATCH,PROXY` rule.
 
 If an administrator has already assigned `/mihomo/` or `/clash-legacy/` to a
 different configurable subscription path, that existing path is preserved and

@@ -178,20 +178,30 @@ func (s *SubClashService) getClash(subId string, host string, legacy bool) (stri
 	}
 
 	config := newClashConfig(proxies)
+	if !legacy {
+		config["geox-url"] = mainlandClashGeoxURL()
+	}
 
 	// Custom Clash routing can inject Mihomo-only groups, rules, providers or a
 	// top-level proxies key — exactly what the legacy filter just removed.
+	customRules := false
 	if s.enableRouting && !legacy {
 		resolved, remoteDocument, remote, resolveErr := resolveClashRoutingSource(s.clashRules)
 		if resolveErr == nil && strings.TrimSpace(resolved) != "" {
 			if remote {
-				if err := mergeRemoteClashRules(config, remoteDocument, s.clashRemoteDNS); err != nil {
-					return "", "", err
-				}
-			} else if err := mergeClashRulesYAML(config, resolved); err != nil {
+				customRules, err = mergeRemoteClashRules(config, remoteDocument, s.clashRemoteDNS)
+			} else {
+				customRules, err = mergeClashRulesYAML(config, resolved)
+			}
+			if err != nil {
 				return "", "", err
 			}
 		}
+	}
+	// An expired or depleted profile keeps only its status node; split routing around
+	// it would let China traffic work and hide that the subscription has lapsed.
+	if !customRules && slices.ContainsFunc(proxies, isRealNode) {
+		applyDefaultClashRules(config, legacy)
 	}
 
 	finalYAML, err := marshalClashYAML(config)
@@ -238,6 +248,66 @@ func newClashConfig(proxies []map[string]any) map[string]any {
 		},
 		"rules": []string{"MATCH," + clashSelectGroup},
 	}
+}
+
+// no-resolve stops a domain request being resolved just to test these; CIDRs rather
+// than GEOIP,private because legacy Clash lacks it and they need no geodata download.
+var clashPrivateNetworkRules = []string{
+	"IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+	"IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
+	"IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
+	"IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
+	"IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
+	"IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
+	"IP-CIDR6,::1/128,DIRECT,no-resolve",
+	"IP-CIDR6,fc00::/7,DIRECT,no-resolve",
+	"IP-CIDR6,fe80::/10,DIRECT,no-resolve",
+}
+
+// clashMainlandRules split traffic for clients in mainland China: ads rejected, China
+// direct, the rest through PROXY. GEOSITE is Mihomo-only, so legacy Clash skips it.
+var (
+	clashMainlandRules = slices.Concat(clashPrivateNetworkRules, []string{
+		"GEOSITE,category-ads-all,REJECT",
+		"GEOSITE,private,DIRECT",
+		"GEOSITE,cn,DIRECT",
+		"GEOIP,CN,DIRECT",
+		"MATCH," + clashSelectGroup,
+	})
+	legacyClashMainlandRules = slices.Concat(clashPrivateNetworkRules, []string{
+		"GEOIP,CN,DIRECT",
+		"MATCH," + clashSelectGroup,
+	})
+)
+
+// Mihomo's default geox-url is GitHub release assets, often unreachable from China;
+// this jsDelivr (Cloudflare) mirror serves the same MetaCubeX/meta-rules-dat files.
+const mainlandClashGeodataMirror = "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/"
+
+func mainlandClashGeoxURL() map[string]any {
+	return map[string]any{
+		"geoip":   mainlandClashGeodataMirror + "geoip.dat",
+		"geosite": mainlandClashGeodataMirror + "geosite.dat",
+		"mmdb":    mainlandClashGeodataMirror + "country.mmdb",
+	}
+}
+
+// applyDefaultClashRules keeps the bare MATCH,PROXY when a local template's groups
+// leave a default rule's target missing, since Mihomo rejects the whole profile then.
+func applyDefaultClashRules(config map[string]any, legacy bool) {
+	rules := clashMainlandRules
+	if legacy {
+		rules = legacyClashMainlandRules
+	}
+	candidate := maps.Clone(config)
+	candidate["rules"] = slices.Clone(rules)
+	if validateClashRouteGraph(candidate) == nil {
+		config["rules"] = candidate["rules"]
+	}
+}
+
+func isRealNode(proxy map[string]any) bool {
+	return !isDummyProxy(proxy)
 }
 
 // newClashRejectionConfig routes everything to the one status node, with no DIRECT
@@ -1447,36 +1517,36 @@ func cloneMap(src map[string]any) map[string]any {
 	return dst
 }
 
-func mergeClashRulesYAML(base map[string]any, raw string) error {
+// mergeClashRulesYAML reports whether the custom routing supplied any rules.
+func mergeClashRulesYAML(base map[string]any, raw string) (bool, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return nil
+		return false, nil
 	}
 
 	var custom any
 	if err := yaml.Unmarshal([]byte(raw), &custom); err != nil {
-		mergeClashRules(base, linesToClashRules(raw))
-		return nil
+		return mergeClashRules(base, linesToClashRules(raw)), nil
 	}
 
 	switch typed := custom.(type) {
 	case []any:
-		mergeClashRules(base, typed)
+		return mergeClashRules(base, typed), nil
 	case map[string]any:
+		rulesSet := false
 		for key, value := range typed {
 			if key == "rules" {
 				if ruleList, ok := asAnySlice(value); ok {
-					mergeClashRules(base, ruleList)
+					rulesSet = mergeClashRules(base, ruleList)
 				}
 				continue
 			}
 			base[key] = value
 		}
+		return rulesSet, nil
 	default:
-		mergeClashRules(base, linesToClashRules(raw))
+		return mergeClashRules(base, linesToClashRules(raw)), nil
 	}
-
-	return nil
 }
 
 type remoteClashKeyClass int
@@ -1507,12 +1577,13 @@ func remoteClashKeyAllowed(key string, allowClientConfig bool) bool {
 	}
 }
 
-// mergeRemoteClashRules copies only keys listed in remoteClashKeyClasses and
-// never mutates remote: cached documents are shared.
-func mergeRemoteClashRules(base map[string]any, remote map[string]any, allowClientConfig bool) error {
+// mergeRemoteClashRules copies only keys listed in remoteClashKeyClasses, never mutates
+// remote (cached documents are shared) and reports whether remote supplied rules.
+func mergeRemoteClashRules(base map[string]any, remote map[string]any, allowClientConfig bool) (bool, error) {
 	if len(remote) == 0 {
-		return fmt.Errorf("remote Clash routing source must be a YAML map")
+		return false, fmt.Errorf("remote Clash routing source must be a YAML map")
 	}
+	rulesSet := false
 
 	for key, value := range remote {
 		if !remoteClashKeyAllowed(key, allowClientConfig) {
@@ -1525,12 +1596,12 @@ func mergeRemoteClashRules(base map[string]any, remote map[string]any, allowClie
 			}
 		}
 		if err := validateRemoteClashValue(key, value); err != nil {
-			return err
+			return false, err
 		}
 		switch key {
 		case "rules":
 			rules, _ := asAnySlice(value)
-			mergeClashRules(base, rules)
+			rulesSet = mergeClashRules(base, rules)
 		case "proxy-groups":
 			groups, _ := asAnySlice(value)
 			base["proxy-groups"] = mergeClashProxyGroups(base["proxy-groups"], groups)
@@ -1538,7 +1609,7 @@ func mergeRemoteClashRules(base map[string]any, remote map[string]any, allowClie
 			base[key] = value
 		}
 	}
-	return validateClashRouteGraph(base)
+	return rulesSet, validateClashRouteGraph(base)
 }
 
 func validateRemoteClashValue(key string, value any) error {
@@ -1772,21 +1843,22 @@ func clashProxyGroupName(value any) string {
 	return strings.TrimSpace(name)
 }
 
-func mergeClashRules(base map[string]any, customRules []any) {
+func mergeClashRules(base map[string]any, customRules []any) bool {
 	if len(customRules) == 0 {
-		return
+		return false
 	}
 
 	baseRules, _ := asAnySlice(base["rules"])
 	if hasClashMatchRule(customRules) {
 		base["rules"] = customRules
-		return
+		return true
 	}
 
 	merged := make([]any, 0, len(customRules)+len(baseRules))
 	merged = append(merged, customRules...)
 	merged = append(merged, baseRules...)
 	base["rules"] = merged
+	return true
 }
 
 func asAnySlice(value any) ([]any, bool) {
