@@ -36,6 +36,11 @@ const meta = {
     showGrid: { description: 'Draw horizontal grid lines.' },
     showTooltip: { description: 'Show a value tooltip on hover.' },
     extrema: { description: 'Highlight the min and max points (single-series only).' },
+    smooth: { description: 'Draw spline curves (default) or straight segments between points.' },
+    spanGaps: {
+      description:
+        'Bridge null values with a line (default), or break the line there so missing data reads as a gap. A sample with no neighbour gets a dot.',
+    },
   },
 } satisfies Meta<typeof Sparkline>;
 
@@ -79,5 +84,19 @@ export const ManySeries: Story = {
     valueMax: null,
     showTooltip: true,
     showAxes: true,
+  },
+};
+
+export const GapsAndLonePoints: Story = {
+  args: {
+    series: [
+      { data: wave.map((v, i) => (i < 10 || (i > 25 && i < 32) ? null : v)), name: 'alice' },
+      { data: wave.map((v, i) => (i === 40 ? v : null)), name: 'bob' },
+    ],
+    height: 140,
+    valueMax: null,
+    smooth: false,
+    spanGaps: false,
+    showTooltip: true,
   },
 };
