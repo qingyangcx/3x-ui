@@ -625,6 +625,16 @@ export interface ClientSlim {
   updatedAt: number;
 }
 
+export interface ClientSpeedPoint {
+  down: number;
+  t: number;
+}
+
+export interface ClientSpeedSeries {
+  email: string;
+  points: ClientSpeedPoint[];
+}
+
 export interface ClientTraffic {
   down: number;
   email: string;

@@ -304,7 +304,9 @@
       "importKeepHostSettings": "保留本機設定",
       "importKeepHostSettingsDesc": "保留本面板的監聽位址、連接埠、基礎路徑、憑證與節點身分，而不是使用上傳檔案中的值。 也會保留網路流量介面選擇。",
       "logLines": "行數",
-      "timeRange": "時間範圍"
+      "timeRange": "時間範圍",
+      "clientSpeed": "客戶端下載速度",
+      "clientSpeedSub": "依客戶端"
     },
     "inbounds": {
       "totalDownUp": "總上傳 / 下載",

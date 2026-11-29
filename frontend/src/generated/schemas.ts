@@ -2688,6 +2688,45 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
+  "ClientSpeedPoint": {
+    "description": "ClientSpeedPoint is one bucket of a client's mean download rate in bytes/s.",
+    "properties": {
+      "down": {
+        "example": 131072,
+        "type": "number"
+      },
+      "t": {
+        "example": 1735689600,
+        "format": "int64",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "down",
+      "t"
+    ],
+    "type": "object"
+  },
+  "ClientSpeedSeries": {
+    "description": "ClientSpeedSeries is one client's download-speed curve on the overview.",
+    "properties": {
+      "email": {
+        "example": "user1@example.com",
+        "type": "string"
+      },
+      "points": {
+        "items": {
+          "$ref": "#/components/schemas/ClientSpeedPoint"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "email",
+      "points"
+    ],
+    "type": "object"
+  },
   "ClientTraffic": {
     "description": "ClientTraffic represents traffic statistics and limits for a specific client.\nIt tracks upload/download usage, expiry times, and online status for inbound clients.",
     "properties": {

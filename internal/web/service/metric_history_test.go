@@ -45,7 +45,7 @@ func TestMetricMemoryFootprint(t *testing.T) {
 	newTiered := retained(func() any {
 		h := newMetricHistory()
 		for i := range metrics {
-			s := newSeries()
+			s := newSeries(metricTiers)
 			for _, tb := range s.tiers {
 				buf := make([]MetricSample, tb.capacity)
 				fill(buf)
@@ -95,7 +95,7 @@ func TestTierBufRespectsCapacity(t *testing.T) {
 }
 
 func TestSeriesPickTierBySpan(t *testing.T) {
-	s := newSeries()
+	s := newSeries(metricTiers)
 	cases := []struct {
 		span int64
 		res  int

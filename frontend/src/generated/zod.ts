@@ -654,6 +654,18 @@ export const ClientSlimSchema = z.object({
 });
 export type ClientSlim = z.infer<typeof ClientSlimSchema>;
 
+export const ClientSpeedPointSchema = z.object({
+  down: z.number(),
+  t: z.number().int(),
+});
+export type ClientSpeedPoint = z.infer<typeof ClientSpeedPointSchema>;
+
+export const ClientSpeedSeriesSchema = z.object({
+  email: z.string(),
+  points: z.array(z.lazy(() => ClientSpeedPointSchema)),
+});
+export type ClientSpeedSeries = z.infer<typeof ClientSpeedSeriesSchema>;
+
 export const ClientTrafficSchema = z.object({
   down: z.number().int(),
   email: z.string(),

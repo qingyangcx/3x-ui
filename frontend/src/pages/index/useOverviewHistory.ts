@@ -185,7 +185,7 @@ interface RangedWindow extends HistoryWindow {
   bucketSeconds: number;
 }
 
-function rangedLabels(times: number[]): string[] {
+export function rangedLabels(times: number[]): string[] {
   if (times.length === 0) return [];
   const first = new Date(times[0] * 1000);
   const last = new Date(times[times.length - 1] * 1000);

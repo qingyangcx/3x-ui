@@ -27,9 +27,10 @@ type XrayTrafficJob struct {
 }
 
 type xrayTrafficSample struct {
-	id       string
-	traffics []*xray.Traffic
-	clients  []*xray.ClientTraffic
+	id          string
+	collectedAt time.Time
+	traffics    []*xray.Traffic
+	clients     []*xray.ClientTraffic
 }
 
 // clientStatsSnapshotMaxClients caps how many client_traffics rows the job
@@ -85,7 +86,7 @@ func (j *XrayTrafficJob) pollTraffic(collect func() ([]*xray.Traffic, []*xray.Cl
 		if err != nil {
 			return nil, false, false
 		}
-		j.pending = &xrayTrafficSample{id: uuid.NewString(), traffics: traffics, clients: clients}
+		j.pending = &xrayTrafficSample{id: uuid.NewString(), collectedAt: time.Now(), traffics: traffics, clients: clients}
 	}
 	sample = j.pending
 	needRestart, clientsDisabled, err := j.inboundService.AddXrayTrafficBatch(sample.id, sample.traffics, sample.clients)
@@ -111,6 +112,7 @@ func (j *XrayTrafficJob) Run() {
 		return
 	}
 	traffics, clientTraffics := sample.traffics, sample.clients
+	service.RecordClientSpeedSample(sample.collectedAt, clientTraffics)
 	if clientsDisabled {
 		restartOnDisable, settingErr := j.settingService.GetRestartXrayOnClientDisable()
 		if settingErr != nil {

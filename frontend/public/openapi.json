@@ -2714,6 +2714,45 @@
         ],
         "type": "object"
       },
+      "ClientSpeedPoint": {
+        "description": "ClientSpeedPoint is one bucket of a client's mean download rate in bytes/s.",
+        "properties": {
+          "down": {
+            "example": 131072,
+            "type": "number"
+          },
+          "t": {
+            "example": 1735689600,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "down",
+          "t"
+        ],
+        "type": "object"
+      },
+      "ClientSpeedSeries": {
+        "description": "ClientSpeedSeries is one client's download-speed curve on the overview.",
+        "properties": {
+          "email": {
+            "example": "user1@example.com",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ClientSpeedPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "email",
+          "points"
+        ],
+        "type": "object"
+      },
       "ClientTraffic": {
         "description": "ClientTraffic represents traffic statistics and limits for a specific client.\nIt tracks upload/download usage, expiry times, and online status for inbound clients.",
         "properties": {
@@ -7743,6 +7782,66 @@
                     },
                     "obj": {}
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/server/clientSpeedHistory/{bucket}": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Per-client download speed (bytes/s) for the overview chart: up to 60 bucket means per client that moved bytes since the panel started, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory for up to 7 days; empty after a panel restart. Requires an admin session or full API token.",
+        "operationId": "get_panel_api_server_clientSpeedHistory_bucket",
+        "parameters": [
+          {
+            "name": "bucket",
+            "in": "path",
+            "required": true,
+            "description": "Bucket size in seconds. Allowed: 2, 5, 30, 60, 180, 360, 720, 1440, 2880, 10080. The overview uses 60 (1h), 360 (6h), 1440 (24h) and 10080 (7d).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ClientSpeedSeries"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": [
+                    {
+                      "email": "user1@example.com",
+                      "points": [
+                        {
+                          "down": 131072,
+                          "t": 1735689600
+                        }
+                      ]
+                    }
+                  ]
                 }
               }
             }

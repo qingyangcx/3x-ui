@@ -10,6 +10,12 @@ export interface SparklineReferenceLine {
   dash?: string;
 }
 
+export interface SparklineSeries {
+  data: number[];
+  name?: string;
+  color?: string;
+}
+
 export interface SparklineExtrema {
   show?: boolean;
   formatter?: (v: number) => string;
@@ -20,6 +26,7 @@ export interface SparklineExtrema {
 const DEFAULT_STROKE = '#008771';
 const DEFAULT_STROKE2 = '#722ed1';
 const DEFAULT_STROKE3 = '#a0d911';
+const DEFAULT_STROKES = [DEFAULT_STROKE, DEFAULT_STROKE2, DEFAULT_STROKE3];
 const DEFAULT_MIN_COLOR = '#52c41a';
 const DEFAULT_MAX_COLOR = '#fa541c';
 const GRID_COLOR = 'rgba(128, 128, 140, 0.35)';
@@ -27,7 +34,8 @@ const AXIS_FONT = '10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif
 const LABEL_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 interface SparklineProps {
-  data: number[];
+  data?: number[];
+  series?: SparklineSeries[];
   data2?: number[];
   data3?: number[];
   stroke2?: string;
@@ -58,11 +66,15 @@ interface SparklineProps {
   extrema?: SparklineExtrema;
 }
 
+interface ChartLine {
+  data: number[];
+  name?: string;
+  color: string;
+}
+
 interface ChartPoint {
   index: number;
-  value: number;
-  value2: number;
-  value3: number;
+  values: number[];
   label: string;
 }
 
@@ -129,7 +141,8 @@ function dprOf(u: uPlot): number {
 
 export default function Sparkline(props: SparklineProps) {
   const {
-    data,
+    data = [],
+    series: seriesProp,
     data2 = [],
     data3 = [],
     stroke = DEFAULT_STROKE,
@@ -160,37 +173,43 @@ export default function Sparkline(props: SparklineProps) {
     extrema,
   } = props;
 
-  const hasSeries2 = data2.length > 0;
-  const hasSeries3 = data3.length > 0;
-  const multiSeries = hasSeries2 || hasSeries3;
+  const lines = useMemo<ChartLine[]>(() => {
+    if (seriesProp) {
+      return seriesProp.map((line, i) => ({
+        data: line.data,
+        name: line.name,
+        color: line.color ?? DEFAULT_STROKES[i % DEFAULT_STROKES.length],
+      }));
+    }
+    const out: ChartLine[] = [{ data, name: name1, color: stroke }];
+    if (data2.length > 0) out.push({ data: data2, name: name2, color: stroke2 });
+    if (data3.length > 0) out.push({ data: data3, name: name3, color: stroke3 });
+    return out;
+  }, [seriesProp, data, data2, data3, name1, name2, name3, stroke, stroke2, stroke3]);
+  const lineCount = lines.length;
+  const multiSeries = lineCount > 1;
 
   const points = useMemo<ChartPoint[]>(() => {
-    const n = Math.min(data.length, maxPoints);
+    const primary = lines[0]?.data ?? [];
+    const n = Math.min(primary.length, maxPoints);
     if (n === 0) return [];
-    const sliceStart = data.length - n;
     const labelStart = Math.max(0, labels.length - n);
-    const slice2Start = data2.length - n;
-    const slice3Start = data3.length - n;
-    return data.slice(sliceStart).map((value, i) => ({
+    return Array.from({ length: n }, (_, i) => ({
       index: i,
-      value: Number(value) || 0,
-      value2: data2.length ? Number(data2[slice2Start + i]) || 0 : 0,
-      value3: data3.length ? Number(data3[slice3Start + i]) || 0 : 0,
+      values: lines.map((line) => Number(line.data[line.data.length - n + i]) || 0),
       label: String(labels[labelStart + i] ?? i + 1),
     }));
-  }, [data, data2, data3, labels, maxPoints]);
+  }, [lines, labels, maxPoints]);
 
   const yDomain = useMemo<[number, number]>(() => {
     if (valueMax != null) return [valueMin, valueMax];
     let max = valueMin;
     for (const p of points) {
-      if (Number.isFinite(p.value) && p.value > max) max = p.value;
-      if (hasSeries2 && Number.isFinite(p.value2) && p.value2 > max) max = p.value2;
-      if (hasSeries3 && Number.isFinite(p.value3) && p.value3 > max) max = p.value3;
+      for (const v of p.values) if (Number.isFinite(v) && v > max) max = v;
     }
     if (max <= valueMin) max = valueMin + 1;
     return [valueMin, max * 1.1];
-  }, [points, valueMin, valueMax, hasSeries2, hasSeries3]);
+  }, [points, valueMin, valueMax]);
 
   const yTicks = useMemo<number[] | undefined>(() => {
     if (!showAxes) return undefined;
@@ -215,21 +234,16 @@ export default function Sparkline(props: SparklineProps) {
     let minIdx = 0;
     let maxIdx = 0;
     for (let i = 1; i < points.length; i++) {
-      if (points[i].value < points[minIdx].value) minIdx = i;
-      if (points[i].value > points[maxIdx].value) maxIdx = i;
+      if (points[i].values[0] < points[minIdx].values[0]) minIdx = i;
+      if (points[i].values[0] > points[maxIdx].values[0]) maxIdx = i;
     }
     if (minIdx === maxIdx) return null;
     return { min: points[minIdx], max: points[maxIdx], minIdx, maxIdx };
   }, [points, extrema?.show, multiSeries]);
 
   const legendItems = useMemo(
-    () =>
-      [
-        { name: name1, color: stroke },
-        { name: name2, color: stroke2 },
-        { name: name3, color: stroke3 },
-      ].filter((s, i) => s.name && (i === 0 ? multiSeries : i === 1 ? hasSeries2 : hasSeries3)),
-    [name1, name2, name3, stroke, stroke2, stroke3, multiSeries, hasSeries2, hasSeries3],
+    () => (multiSeries ? lines.filter((line) => line.name) : []),
+    [lines, multiSeries],
   );
 
   const fmtExtrema = extrema?.formatter ?? yFormatter;
@@ -237,19 +251,19 @@ export default function Sparkline(props: SparklineProps) {
   const maxColor = extrema?.maxColor ?? DEFAULT_MAX_COLOR;
 
   const ariaSummary = useMemo(() => {
-    if (points.length === 0) return name1 ?? '';
+    if (points.length === 0) return lines[0]?.name ?? '';
     const last = points[points.length - 1];
-    const parts: string[] = [];
-    parts.push(name1 ? `${name1}: ${yFormatter(last.value)}` : yFormatter(last.value));
-    if (hasSeries2 && name2) parts.push(`${name2}: ${yFormatter(last.value2)}`);
-    if (hasSeries3 && name3) parts.push(`${name3}: ${yFormatter(last.value3)}`);
-    return parts.join(', ');
-  }, [points, name1, name2, name3, hasSeries2, hasSeries3, yFormatter]);
+    return lines
+      .flatMap((line, i) => {
+        const value = yFormatter(last.values[i]);
+        if (line.name) return [`${line.name}: ${value}`];
+        return i === 0 ? [value] : [];
+      })
+      .join(', ');
+  }, [points, lines, yFormatter]);
 
   const cfg = {
-    stroke,
-    stroke2,
-    stroke3,
+    lines,
     strokeWidth,
     fillOpacity,
     markerRadius,
@@ -258,9 +272,6 @@ export default function Sparkline(props: SparklineProps) {
     showAxes,
     showTooltip,
     height,
-    name1,
-    name2,
-    name3,
     yFormatter,
     tooltipFormatter,
     tooltipLabelFormatter,
@@ -283,12 +294,8 @@ export default function Sparkline(props: SparklineProps) {
 
     let tooltipEl: HTMLDivElement | null = null;
 
-    const seriesColor = (idx: number): string => {
-      const p = cfgRef.current;
-      if (idx <= 1) return p.stroke ?? DEFAULT_STROKE;
-      if (idx === 2) return p.stroke2 ?? DEFAULT_STROKE2;
-      return p.stroke3 ?? DEFAULT_STROKE3;
-    };
+    const seriesColor = (idx: number): string =>
+      cfgRef.current.lines[Math.max(0, idx - 1)]?.color ?? DEFAULT_STROKE;
 
     const gridTicks = (): number[] => {
       const yt = viewRef.current.yTicks;
@@ -301,10 +308,8 @@ export default function Sparkline(props: SparklineProps) {
     const buildData = (): uPlot.AlignedData => {
       const v = viewRef.current;
       const xs = v.points.map((_, i) => i);
-      const series: number[][] = [v.points.map((p) => p.value)];
-      if (hasSeries2) series.push(v.points.map((p) => p.value2));
-      if (hasSeries3) series.push(v.points.map((p) => p.value3));
-      return [xs, ...series];
+      const ys = Array.from({ length: lineCount }, (_, li) => v.points.map((p) => p.values[li]));
+      return [xs, ...ys];
     };
 
     const makeSeries = (): uPlot.Series => ({
@@ -323,9 +328,7 @@ export default function Sparkline(props: SparklineProps) {
       spanGaps: true,
     });
 
-    const series: uPlot.Series[] = [{}, makeSeries()];
-    if (hasSeries2) series.push(makeSeries());
-    if (hasSeries3) series.push(makeSeries());
+    const series: uPlot.Series[] = [{}, ...Array.from({ length: lineCount }, makeSeries)];
 
     const axisStroke = (u: uPlot) => cssVar(u.root, '--ant-color-text-tertiary', '#8c8c8c');
 
@@ -384,7 +387,7 @@ export default function Sparkline(props: SparklineProps) {
 
       if (p.referenceLines?.length) {
         for (const rl of p.referenceLines) {
-          const color = rl.color || p.stroke || DEFAULT_STROKE;
+          const color = rl.color || p.lines[0]?.color || DEFAULT_STROKE;
           const py = Math.round(u.valToPos(rl.y, 'y', true)) + 0.5;
           ctx.save();
           ctx.strokeStyle = color;
@@ -423,8 +426,8 @@ export default function Sparkline(props: SparklineProps) {
           ctx.stroke();
           ctx.restore();
         };
-        dot(ex.max.value, ex.maxIdx, p.extrema.maxColor ?? DEFAULT_MAX_COLOR);
-        dot(ex.min.value, ex.minIdx, p.extrema.minColor ?? DEFAULT_MIN_COLOR);
+        dot(ex.max.values[0], ex.maxIdx, p.extrema.maxColor ?? DEFAULT_MAX_COLOR);
+        dot(ex.min.values[0], ex.minIdx, p.extrema.minColor ?? DEFAULT_MIN_COLOR);
       }
     };
 
@@ -442,7 +445,7 @@ export default function Sparkline(props: SparklineProps) {
       const label = p.tooltipLabelFormatter
         ? p.tooltipLabelFormatter(String(pt.label))
         : String(pt.label);
-      const multi = hasSeries2 || hasSeries3;
+      const multi = p.lines.length > 1;
 
       tooltipEl.textContent = '';
       const labelDiv = document.createElement('div');
@@ -450,13 +453,12 @@ export default function Sparkline(props: SparklineProps) {
       labelDiv.textContent = label;
       tooltipEl.appendChild(labelDiv);
 
-      const rows = [
-        { name: p.name1, color: p.stroke ?? DEFAULT_STROKE, val: pt.value, on: true },
-        { name: p.name2, color: p.stroke2 ?? DEFAULT_STROKE2, val: pt.value2, on: hasSeries2 },
-        { name: p.name3, color: p.stroke3 ?? DEFAULT_STROKE3, val: pt.value3, on: hasSeries3 },
-      ];
+      const rows = p.lines.map((line, i) => ({
+        name: line.name,
+        color: line.color,
+        val: pt.values[i],
+      }));
       for (const r of rows) {
-        if (!r.on) continue;
         const row = document.createElement('div');
         row.className = 'spk-tt-row';
         if (multi) {
@@ -554,19 +556,13 @@ export default function Sparkline(props: SparklineProps) {
       plotRef.current = null;
       tooltipEl = null;
     };
-  }, [hasSeries2, hasSeries3, showAxes, showTooltip, showMarker, height]);
+  }, [lineCount, showAxes, showTooltip, showMarker, height]);
 
   useEffect(() => {
-    plotRef.current?.setData(
-      (() => {
-        const xs = points.map((_, i) => i);
-        const s: number[][] = [points.map((p) => p.value)];
-        if (hasSeries2) s.push(points.map((p) => p.value2));
-        if (hasSeries3) s.push(points.map((p) => p.value3));
-        return [xs, ...s] as uPlot.AlignedData;
-      })(),
-    );
-  }, [points, hasSeries2, hasSeries3, valueMin, valueMax]);
+    const xs = points.map((_, i) => i);
+    const ys = Array.from({ length: lineCount }, (_, li) => points.map((p) => p.values[li]));
+    plotRef.current?.setData([xs, ...ys] as uPlot.AlignedData);
+  }, [points, lineCount, valueMin, valueMax]);
 
   useEffect(() => {
     const redraw = () => plotRef.current?.redraw(false);
@@ -589,10 +585,10 @@ export default function Sparkline(props: SparklineProps) {
       {extremaPoints && (
         <div className="sparkline-extrema" aria-hidden="true">
           <span className="extrema-item" style={{ color: maxColor }}>
-            ▲ {fmtExtrema(extremaPoints.max.value)}
+            ▲ {fmtExtrema(extremaPoints.max.values[0])}
           </span>
           <span className="extrema-item" style={{ color: minColor }}>
-            ▼ {fmtExtrema(extremaPoints.min.value)}
+            ▼ {fmtExtrema(extremaPoints.min.values[0])}
           </span>
         </div>
       )}
