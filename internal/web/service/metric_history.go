@@ -312,17 +312,21 @@ func systemMetricsStorePath() string {
 	return filepath.Join(config.GetDBFolderPath(), "system_metrics.gob")
 }
 
-// PersistSystemMetrics writes the host time-series to disk via a temp file +
-// rename so a crash mid-write can't corrupt the previous snapshot. Called on a
-// timer and at shutdown.
+// PersistSystemMetrics writes the host time-series to disk. Called on a timer
+// and at shutdown.
 func PersistSystemMetrics() error {
-	path := systemMetricsStorePath()
+	return writeGobAtomic(systemMetricsStorePath(), systemMetrics.snapshot())
+}
+
+// writeGobAtomic encodes v into an owner-only file via a temp file + rename, so
+// a crash mid-write can't corrupt the previous snapshot.
+func writeGobAtomic(path string, v any) error {
 	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	if err := gob.NewEncoder(f).Encode(systemMetrics.snapshot()); err != nil {
+	if err := gob.NewEncoder(f).Encode(v); err != nil {
 		f.Close()
 		os.Remove(tmp)
 		return err
