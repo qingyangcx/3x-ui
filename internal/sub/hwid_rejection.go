@@ -50,7 +50,7 @@ func (a *SUBController) writeHwidRejection(c *gin.Context, result service.HwidGa
 		}
 	case hwidClash:
 		contentType = "application/yaml; charset=utf-8"
-		config := newClashConfig([]map[string]any{node.clashProxy()}, false)
+		config := newClashRejectionConfig(node.clashProxy())
 		yaml, err := marshalClashYAML(config)
 		if err != nil {
 			writeSubError(c, err)

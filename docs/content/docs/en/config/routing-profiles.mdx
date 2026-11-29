@@ -255,7 +255,9 @@ How rules are combined:
 
 - if your rules contain **no** `MATCH`, they are placed **before** the base
   `MATCH,PROXY`, so everything else goes through the proxy;
-- if a `MATCH` is present, your list **completely replaces** the base rules.
+- if a `MATCH` is present, your list **completely replaces** the base rules;
+- either way the panel's [default split-tunnel rules](/docs/config/subscription#default-clash-routing-rules)
+  are dropped; they apply only when no custom rules are supplied.
 
 Inline validation is light: the map contents are copied as-is, so a mistake in
 a group name only shows up in the client.

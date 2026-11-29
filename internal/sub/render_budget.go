@@ -54,7 +54,7 @@ func (s *SubJsonService) budgetedConfig(subReq *SubService, inbound *model.Inbou
 }
 
 // budgetedProxies renders a client's Clash proxies, keeping those the request's budget admits;
-// the YAML is written only at the end, and its JSON form is about as long.
+// the YAML is written only at the end: the JSON form, plus the name in each group listing it.
 func (s *SubClashService) budgetedProxies(subReq *SubService, inbound *model.Inbound, client model.Client, host string) []map[string]any {
 	if subReq.rendered.spent() {
 		return nil
@@ -62,7 +62,8 @@ func (s *SubClashService) budgetedProxies(subReq *SubService, inbound *model.Inb
 	proxies := s.getProxies(subReq, inbound, client, host)
 	for i, proxy := range proxies {
 		text, _ := json.Marshal(proxy)
-		if !subReq.rendered.take(len(text)) {
+		name, _ := proxy["name"].(string)
+		if !subReq.rendered.take(len(text) + clashGroupsListingEachNode*len(name)) {
 			return proxies[:i]
 		}
 	}

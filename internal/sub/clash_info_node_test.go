@@ -2,6 +2,7 @@ package sub
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +132,10 @@ func TestSubClash_InfoNode_Expired(t *testing.T) {
 	if strings.Contains(out, "Germany-VLESS") {
 		t.Fatalf("expired subscription must NOT contain working inbound, got:\n%s", out)
 	}
+	// Split routing around a node that cannot carry traffic would hide the expiry.
+	if rules := parseClashRulesProfile(t, out).Rules; !slices.Equal(rules, []string{"MATCH,PROXY"}) {
+		t.Fatalf("expired-only rules = %v, want [MATCH,PROXY]", rules)
+	}
 }
 
 func TestSubClash_InfoNode_Depleted(t *testing.T) {
@@ -242,7 +247,7 @@ func TestSubClash_InfoNode_ProxyGroupOrder_DoesNotDefaultToDummy(t *testing.T) {
 	if strings.Contains(out, "user1@test.com|active") && strings.Contains(out, "proxies:\n  - user1@test.com|active") {
 		t.Fatalf("PROXY group must NOT contain dummy info node as member, got:\n%s", out)
 	}
-	if !strings.Contains(out, "proxies:\n  - Germany-VLESS\n  - DIRECT") {
+	if !strings.Contains(out, "proxies:\n  - AUTO\n  - Germany-VLESS\n  - DIRECT") {
 		t.Fatalf("expected real proxy Germany-VLESS in PROXY group, got:\n%s", out)
 	}
 }
