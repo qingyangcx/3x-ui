@@ -1,6 +1,7 @@
 package service
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -9,29 +10,48 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
-// clientSpeedTiers is the rollup ladder of each client's download rate. 1m
-// buckets serve the 1h and 6h views, 12m buckets the 24h and 7d ones.
+// clientSpeedTiers is the rollup ladder of each client's download rate; each
+// chart range reads the finest tier whose window covers it.
 var clientSpeedTiers = []tierSpec{
-	{resolution: 60, capacity: 360},  // 6h at 1m
+	{resolution: 10, capacity: 360},  // 1h at 10s
+	{resolution: 60, capacity: 1440}, // 24h at 1m
 	{resolution: 720, capacity: 840}, // 7d at 12m
 }
 
-// clientSpeedMaxClients caps the store at ~1200 samples (~19 KiB) per client,
-// about 2 MiB in total; past it the least recently active client is evicted.
+// clientSpeedMaxClients caps the store at ~2640 samples (~41 KiB) per client,
+// about 4 MiB in total; past it the least recently active client is evicted.
 const clientSpeedMaxClients = 100
 
 const clientSpeedRetention = 7 * 24 * time.Hour
 
-// ClientSpeedPoint is one bucket of a client's mean download rate in bytes/s.
-type ClientSpeedPoint struct {
-	T    int64   `json:"t" example:"1735689600"`
-	Down float64 `json:"down" example:"131072"`
+// clientSpeedRange is a chart window of count slots of step seconds. step is a
+// multiple of the tier the range reads, so each tier bucket lands in one slot.
+type clientSpeedRange struct {
+	step  int64
+	count int
 }
 
-// ClientSpeedSeries is one client's download-speed curve on the overview.
+var clientSpeedRanges = map[string]clientSpeedRange{
+	"1h":  {step: 10, count: 360},
+	"6h":  {step: 60, count: 360},
+	"24h": {step: 300, count: 288},
+	"7d":  {step: 1440, count: 420},
+}
+
+// ClientSpeedHistory lays every client's download rate on one grid: slot i
+// starts at start+i*step, and the last slot is the one holding now.
+type ClientSpeedHistory struct {
+	Start  int64               `json:"start" example:"1735686010"`
+	Step   int64               `json:"step" example:"10"`
+	Count  int                 `json:"count" example:"360"`
+	Series []ClientSpeedSeries `json:"series"`
+}
+
+// ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot
+// no poll fell in (panel down, client not yet tracked) is null, not zero.
 type ClientSpeedSeries struct {
-	Email  string             `json:"email" example:"user1@example.com"`
-	Points []ClientSpeedPoint `json:"points"`
+	Email string     `json:"email" example:"user1@example.com"`
+	Down  []*float64 `json:"down" example:"[null,131072,0]"`
 }
 
 type clientSpeedTrack struct {
@@ -40,7 +60,7 @@ type clientSpeedTrack struct {
 }
 
 // clientSpeedHistory turns the traffic job's per-poll download deltas into
-// rates. It is in-memory only, so a panel restart starts it empty.
+// rates. lastPoll is never persisted, so the first poll after a restart is skipped.
 type clientSpeedHistory struct {
 	mu         sync.Mutex
 	maxClients int
@@ -61,7 +81,8 @@ func RecordClientSpeedSample(collectedAt time.Time, traffics []*xray.ClientTraff
 }
 
 // record divides each delta by the time since the previous poll, so a retried
-// or delayed poll averages over its real gap instead of spiking.
+// or delayed poll averages over its real gap instead of spiking. Buckets and
+// slots take the plain mean of these rates: polls are evenly spaced 5s apart.
 func (h *clientSpeedHistory) record(at time.Time, traffics []*xray.ClientTraffic) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -130,14 +151,11 @@ func (h *clientSpeedHistory) makeRoom(now int64) bool {
 	return true
 }
 
-// aggregate returns, per client with samples in the window, up to maxPoints
-// mean rates of bucketSeconds each, sorted by email.
-func (h *clientSpeedHistory) aggregate(bucketSeconds int, maxPoints int, now int64) []ClientSpeedSeries {
-	out := []ClientSpeedSeries{}
-	if bucketSeconds <= 0 || maxPoints <= 0 {
-		return out
-	}
-	span := int64(bucketSeconds) * int64(maxPoints)
+// grid returns every client with a sample in the range's window, sorted by email.
+func (h *clientSpeedHistory) grid(r clientSpeedRange, now int64) ClientSpeedHistory {
+	start := (now/r.step)*r.step - int64(r.count-1)*r.step
+	out := ClientSpeedHistory{Start: start, Step: r.step, Count: r.count, Series: []ClientSpeedSeries{}}
+	span := r.step * int64(r.count)
 	h.mu.Lock()
 	raw := make(map[string][]MetricSample, len(h.clients))
 	for email, track := range h.clients {
@@ -146,22 +164,48 @@ func (h *clientSpeedHistory) aggregate(bucketSeconds int, maxPoints int, now int
 	h.mu.Unlock()
 
 	for email, samples := range raw {
-		means := bucketMeans(samples, bucketSeconds, maxPoints, now)
-		if len(means) == 0 {
-			continue
+		if down := slotMeans(samples, start, r.step, r.count); down != nil {
+			out.Series = append(out.Series, ClientSpeedSeries{Email: email, Down: down})
 		}
-		points := make([]ClientSpeedPoint, len(means))
-		for i, m := range means {
-			points[i] = ClientSpeedPoint{T: m.T, Down: m.V}
-		}
-		out = append(out, ClientSpeedSeries{Email: email, Points: points})
 	}
-	slices.SortFunc(out, func(a, b ClientSpeedSeries) int { return strings.Compare(a.Email, b.Email) })
+	slices.SortFunc(out.Series, func(a, b ClientSpeedSeries) int { return strings.Compare(a.Email, b.Email) })
 	return out
 }
 
-// AggregateClientSpeedHistory returns each recently active client's download
-// speed over the last bucketSeconds*maxPoints seconds.
-func (s *ServerService) AggregateClientSpeedHistory(bucketSeconds int, maxPoints int) []ClientSpeedSeries {
-	return clientSpeeds.aggregate(bucketSeconds, maxPoints, time.Now().Unix())
+// slotMeans averages the tier buckets falling in each of count slots, leaving
+// empty slots nil; it returns nil when the window holds no sample at all.
+func slotMeans(samples []MetricSample, start, step int64, count int) []*float64 {
+	sums := make([]float64, count)
+	ns := make([]int, count)
+	sampled := false
+	for _, s := range samples {
+		if s.T < start || s.T >= start+step*int64(count) {
+			continue
+		}
+		i := (s.T - start) / step
+		sums[i] += s.V
+		ns[i]++
+		sampled = true
+	}
+	if !sampled {
+		return nil
+	}
+	down := make([]*float64, count)
+	for i, n := range ns {
+		if n > 0 {
+			sums[i] = math.Round(sums[i] / float64(n))
+			down[i] = &sums[i]
+		}
+	}
+	return down
+}
+
+// GetClientSpeedHistory returns the per-client download speed over the named
+// range ("1h", "6h", "24h" or "7d"); ok is false for any other name.
+func (s *ServerService) GetClientSpeedHistory(rangeName string) (ClientSpeedHistory, bool) {
+	r, ok := clientSpeedRanges[rangeName]
+	if !ok {
+		return ClientSpeedHistory{}, false
+	}
+	return clientSpeeds.grid(r, time.Now().Unix()), true
 }

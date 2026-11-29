@@ -524,19 +524,18 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
-        path: '/panel/api/server/clientSpeedHistory/:bucket',
+        path: '/panel/api/server/clientSpeedHistory/:range',
         summary:
-          'Per-client download speed (bytes/s) for the overview chart: up to 60 bucket means per client that moved bytes since the panel started, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory for up to 7 days; empty after a panel restart. Requires an admin session or full API token.',
+          'Per-client download speed (bytes/s) for the overview chart on a fixed time grid: slot i of every series covers start+i*step, the last slot holds the current time, and a slot with no traffic poll (panel down, client not yet tracked) is null. Lists every tracked client (one that downloaded within the last 7 days, at most 100) with a sample in the window, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory; empty after a panel restart. Requires an admin session or full API token.',
         params: [
           {
-            name: 'bucket',
+            name: 'range',
             in: 'path',
-            type: 'number',
-            desc: 'Bucket size in seconds. Allowed: 2, 5, 30, 60, 180, 360, 720, 1440, 2880, 10080. The overview uses 60 (1h), 360 (6h), 1440 (24h) and 10080 (7d).',
+            type: 'string',
+            desc: 'Window to return. Allowed: 1h (360 × 10s slots), 6h (360 × 1m), 24h (288 × 5m), 7d (420 × 24m).',
           },
         ],
-        responseSchema: 'ClientSpeedSeries',
-        responseSchemaArray: true,
+        responseSchema: 'ClientSpeedHistory',
       },
       {
         method: 'GET',
