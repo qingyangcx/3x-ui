@@ -526,7 +526,7 @@ export const sections: readonly Section[] = [
         method: 'GET',
         path: '/panel/api/server/clientSpeedHistory/:range',
         summary:
-          'Per-client download speed (bytes/s) for the overview chart on a fixed time grid: slot i of every series covers start+i*step, the last slot holds the current time, and a slot with no traffic poll (panel down, client not yet tracked) is null. Lists every tracked client (one that downloaded within the last 7 days, at most 100) with a sample in the window, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory; empty after a panel restart. Requires an admin session or full API token.',
+          'Per-client download speed (bytes/s) for the overview chart on a fixed time grid: slot i of every series covers start+i*step, the last slot holds the current time, and a slot with no traffic poll (panel down, client not yet tracked) is null. Lists every tracked client (one that downloaded within the last 7 days, at most 100) with a sample in the window, sorted by email. Sampled from each Xray traffic poll (5s); persisted to client_speed.gob next to the database every minute and on shutdown. Requires an admin session or full API token.',
         params: [
           {
             name: 'range',

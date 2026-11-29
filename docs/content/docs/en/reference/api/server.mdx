@@ -48,10 +48,10 @@ _openapi:
         holds the current time, and a slot with no traffic poll (panel down,
         client not yet tracked) is null. Lists every tracked client (one that
         downloaded within the last 7 days, at most 100) with a sample in the
-        window, sorted by email. Sampled from each Xray traffic poll (5s) and
-        kept in memory; empty after a panel restart. Requires an admin session
-        or full API token.'
-      url: '#per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-and-kept-in-memory-empty-after-a-panel-restart-requires-an-admin-session-or-full-api-token'
+        window, sorted by email. Sampled from each Xray traffic poll (5s);
+        persisted to client_speed.gob next to the database every minute and on
+        shutdown. Requires an admin session or full API token.'
+      url: '#per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-persisted-to-client_speedgob-next-to-the-database-every-minute-and-on-shutdown-requires-an-admin-session-or-full-api-token'
     - depth: 2
       title: Xray runtime metrics state — whether the xray config has a `metrics`
         block, which expvar keys are flowing, and the current snapshot values
@@ -236,10 +236,10 @@ _openapi:
           holds the current time, and a slot with no traffic poll (panel down,
           client not yet tracked) is null. Lists every tracked client (one that
           downloaded within the last 7 days, at most 100) with a sample in the
-          window, sorted by email. Sampled from each Xray traffic poll (5s) and
-          kept in memory; empty after a panel restart. Requires an admin session
-          or full API token.'
-        id: per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-and-kept-in-memory-empty-after-a-panel-restart-requires-an-admin-session-or-full-api-token
+          window, sorted by email. Sampled from each Xray traffic poll (5s);
+          persisted to client_speed.gob next to the database every minute and on
+          shutdown. Requires an admin session or full API token.'
+        id: per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-persisted-to-client_speedgob-next-to-the-database-every-minute-and-on-shutdown-requires-an-admin-session-or-full-api-token
       - content: Xray runtime metrics state — whether the xray config has a `metrics`
           block, which expvar keys are flowing, and the current snapshot values
           for each. Returns an empty state when metrics are not configured.

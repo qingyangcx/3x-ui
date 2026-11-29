@@ -37,6 +37,7 @@ type ServerController struct {
 func NewServerController(g *gin.RouterGroup) *ServerController {
 	a := &ServerController{}
 	service.RestoreSystemMetrics()
+	service.RestoreClientSpeeds()
 	a.initRouter(g)
 	a.startTask()
 	return a
@@ -106,6 +107,9 @@ func (a *ServerController) startTask() {
 	_, _ = c.AddFunc("@every 1m", func() {
 		if err := service.PersistSystemMetrics(); err != nil {
 			logger.Warning("persist system metrics failed:", err)
+		}
+		if err := service.PersistClientSpeeds(); err != nil {
+			logger.Warning("persist client speeds failed:", err)
 		}
 	})
 }

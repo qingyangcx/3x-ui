@@ -837,6 +837,9 @@ func (s *Server) stop(stopXray bool, stopTgBot bool) error {
 	if err := service.PersistSystemMetrics(); err != nil {
 		logger.Warning("persist system metrics on shutdown failed:", err)
 	}
+	if err := service.PersistClientSpeeds(); err != nil {
+		logger.Warning("persist client speeds on shutdown failed:", err)
+	}
 	if stopXray {
 		service.StopTrafficWriter()
 	}
