@@ -692,18 +692,28 @@ export const EXAMPLES: Record<string, unknown> = {
     "traffic": null,
     "updatedAt": 1735100000000
   },
-  "ClientSpeedPoint": {
-    "down": 131072,
-    "t": 1735689600
+  "ClientSpeedHistory": {
+    "count": 360,
+    "series": [
+      {
+        "down": [
+          null,
+          131072,
+          0
+        ],
+        "email": "user1@example.com"
+      }
+    ],
+    "start": 1735686010,
+    "step": 10
   },
   "ClientSpeedSeries": {
-    "email": "user1@example.com",
-    "points": [
-      {
-        "down": 131072,
-        "t": 1735689600
-      }
-    ]
+    "down": [
+      null,
+      131072,
+      0
+    ],
+    "email": "user1@example.com"
   },
   "ClientTraffic": {
     "down": 2097152,

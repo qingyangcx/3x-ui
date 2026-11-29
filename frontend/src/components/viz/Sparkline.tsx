@@ -11,7 +11,7 @@ export interface SparklineReferenceLine {
 }
 
 export interface SparklineSeries {
-  data: number[];
+  data: (number | null)[];
   name?: string;
   color?: string;
 }
@@ -45,6 +45,8 @@ interface SparklineProps {
   name3?: string;
   labels?: (string | number)[];
   height?: number;
+  smooth?: boolean;
+  spanGaps?: boolean;
   stroke?: string;
   strokeWidth?: number;
   maxPoints?: number;
@@ -67,20 +69,20 @@ interface SparklineProps {
 }
 
 interface ChartLine {
-  data: number[];
+  data: (number | null)[];
   name?: string;
   color: string;
 }
 
 interface ChartPoint {
   index: number;
-  values: number[];
+  values: (number | null)[];
   label: string;
 }
 
 interface ExtremaResult {
-  min: ChartPoint;
-  max: ChartPoint;
+  min: number;
+  max: number;
   minIdx: number;
   maxIdx: number;
 }
@@ -139,6 +141,22 @@ function dprOf(u: uPlot): number {
   return u.width > 0 ? u.ctx.canvas.width / u.width : uPlot.pxRatio || 1;
 }
 
+// A null is a gap; anything else non-numeric (e.g. a line shorter than the first) plots as 0.
+function plotValue(v: number | null | undefined): number | null {
+  return v === null ? null : Number(v) || 0;
+}
+
+// Points with no sampled neighbour; uPlot draws no segment for them, so a lone
+// sample would otherwise be invisible.
+function isolatedPoints(values: ArrayLike<number | null | undefined>): number[] | null {
+  const present = (i: number) => i >= 0 && i < values.length && values[i] != null;
+  const idxs: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    if (present(i) && !present(i - 1) && !present(i + 1)) idxs.push(i);
+  }
+  return idxs.length > 0 ? idxs : null;
+}
+
 export default function Sparkline(props: SparklineProps) {
   const {
     data = [],
@@ -153,6 +171,8 @@ export default function Sparkline(props: SparklineProps) {
     name3,
     labels = [],
     height = 80,
+    smooth = true,
+    spanGaps = true,
     strokeWidth = 2,
     maxPoints = 120,
     showGrid = true,
@@ -196,7 +216,7 @@ export default function Sparkline(props: SparklineProps) {
     const labelStart = Math.max(0, labels.length - n);
     return Array.from({ length: n }, (_, i) => ({
       index: i,
-      values: lines.map((line) => Number(line.data[line.data.length - n + i]) || 0),
+      values: lines.map((line) => plotValue(line.data[line.data.length - n + i])),
       label: String(labels[labelStart + i] ?? i + 1),
     }));
   }, [lines, labels, maxPoints]);
@@ -205,7 +225,7 @@ export default function Sparkline(props: SparklineProps) {
     if (valueMax != null) return [valueMin, valueMax];
     let max = valueMin;
     for (const p of points) {
-      for (const v of p.values) if (Number.isFinite(v) && v > max) max = v;
+      for (const v of p.values) if (v != null && Number.isFinite(v) && v > max) max = v;
     }
     if (max <= valueMin) max = valueMin + 1;
     return [valueMin, max * 1.1];
@@ -231,14 +251,15 @@ export default function Sparkline(props: SparklineProps) {
 
   const extremaPoints = useMemo<ExtremaResult | null>(() => {
     if (!extrema?.show || multiSeries || points.length < 2) return null;
-    let minIdx = 0;
-    let maxIdx = 0;
-    for (let i = 1; i < points.length; i++) {
-      if (points[i].values[0] < points[minIdx].values[0]) minIdx = i;
-      if (points[i].values[0] > points[maxIdx].values[0]) maxIdx = i;
+    let ex: ExtremaResult | null = null;
+    for (const [i, p] of points.entries()) {
+      const v = p.values[0];
+      if (v == null) continue;
+      if (!ex) ex = { min: v, max: v, minIdx: i, maxIdx: i };
+      else if (v < ex.min) Object.assign(ex, { min: v, minIdx: i });
+      else if (v > ex.max) Object.assign(ex, { max: v, maxIdx: i });
     }
-    if (minIdx === maxIdx) return null;
-    return { min: points[minIdx], max: points[maxIdx], minIdx, maxIdx };
+    return ex && ex.minIdx !== ex.maxIdx ? ex : null;
   }, [points, extrema?.show, multiSeries]);
 
   const legendItems = useMemo(
@@ -255,7 +276,8 @@ export default function Sparkline(props: SparklineProps) {
     const last = points[points.length - 1];
     return lines
       .flatMap((line, i) => {
-        const value = yFormatter(last.values[i]);
+        const v = last.values[i];
+        const value = v == null ? '–' : yFormatter(v);
         if (line.name) return [`${line.name}: ${value}`];
         return i === 0 ? [value] : [];
       })
@@ -323,9 +345,15 @@ export default function Sparkline(props: SparklineProps) {
         grad.addColorStop(1, hexToRgba(color, 0));
         return grad;
       },
-      paths: uPlot.paths.spline?.(),
-      points: { show: false },
-      spanGaps: true,
+      paths: smooth ? uPlot.paths.spline?.() : uPlot.paths.linear?.(),
+      points: {
+        show: false,
+        size: (cfgRef.current.markerRadius ?? 3) * 2,
+        width: 0,
+        fill: (_u, sidx) => seriesColor(sidx),
+        filter: (u, sidx) => isolatedPoints(u.data[sidx]),
+      },
+      spanGaps,
     });
 
     const series: uPlot.Series[] = [{}, ...Array.from({ length: lineCount }, makeSeries)];
@@ -426,8 +454,8 @@ export default function Sparkline(props: SparklineProps) {
           ctx.stroke();
           ctx.restore();
         };
-        dot(ex.max.values[0], ex.maxIdx, p.extrema.maxColor ?? DEFAULT_MAX_COLOR);
-        dot(ex.min.values[0], ex.minIdx, p.extrema.minColor ?? DEFAULT_MIN_COLOR);
+        dot(ex.max, ex.maxIdx, p.extrema.maxColor ?? DEFAULT_MAX_COLOR);
+        dot(ex.min, ex.minIdx, p.extrema.minColor ?? DEFAULT_MIN_COLOR);
       }
     };
 
@@ -473,7 +501,7 @@ export default function Sparkline(props: SparklineProps) {
         }
         const val = document.createElement('span');
         val.className = 'spk-tt-val';
-        val.textContent = fmt(r.val);
+        val.textContent = r.val == null ? '–' : fmt(r.val);
         row.appendChild(val);
         tooltipEl.appendChild(row);
       }
@@ -556,7 +584,7 @@ export default function Sparkline(props: SparklineProps) {
       plotRef.current = null;
       tooltipEl = null;
     };
-  }, [lineCount, showAxes, showTooltip, showMarker, height]);
+  }, [lineCount, showAxes, showTooltip, showMarker, height, smooth, spanGaps]);
 
   useEffect(() => {
     const xs = points.map((_, i) => i);
@@ -585,10 +613,10 @@ export default function Sparkline(props: SparklineProps) {
       {extremaPoints && (
         <div className="sparkline-extrema" aria-hidden="true">
           <span className="extrema-item" style={{ color: maxColor }}>
-            ▲ {fmtExtrema(extremaPoints.max.values[0])}
+            ▲ {fmtExtrema(extremaPoints.max)}
           </span>
           <span className="extrema-item" style={{ color: minColor }}>
-            ▼ {fmtExtrema(extremaPoints.min.values[0])}
+            ▼ {fmtExtrema(extremaPoints.min)}
           </span>
         </div>
       )}

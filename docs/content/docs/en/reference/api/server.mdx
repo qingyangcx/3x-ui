@@ -43,12 +43,15 @@ _openapi:
         tcpCount and udpCount.'
       url: '#aggregated-history-for-all-overview-charts-in-one-response-up-to-60-t-v-samples-for-each-of-cpu-mem-swap-diskusage-netup-netdown-tcpcount-and-udpcount'
     - depth: 2
-      title: 'Per-client download speed (bytes/s) for the overview chart: up to 60
-        bucket means per client that moved bytes since the panel started, sorted
-        by email. Sampled from each Xray traffic poll (5s) and kept in memory
-        for up to 7 days; empty after a panel restart. Requires an admin session
-        or full API token.'
-      url: '#per-client-download-speed-bytess-for-the-overview-chart-up-to-60-bucket-means-per-client-that-moved-bytes-since-the-panel-started-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-and-kept-in-memory-for-up-to-7-days-empty-after-a-panel-restart-requires-an-admin-session-or-full-api-token'
+      title: 'Per-client download speed (bytes/s) for the overview chart on a fixed
+        time grid: slot i of every series covers start+i*step, the last slot
+        holds the current time, and a slot with no traffic poll (panel down,
+        client not yet tracked) is null. Lists every tracked client (one that
+        downloaded within the last 7 days, at most 100) with a sample in the
+        window, sorted by email. Sampled from each Xray traffic poll (5s);
+        persisted to client_speed.gob next to the database every minute and on
+        shutdown. Requires an admin session or full API token.'
+      url: '#per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-persisted-to-client_speedgob-next-to-the-database-every-minute-and-on-shutdown-requires-an-admin-session-or-full-api-token'
     - depth: 2
       title: Xray runtime metrics state — whether the xray config has a `metrics`
         block, which expvar keys are flowing, and the current snapshot values
@@ -228,12 +231,15 @@ _openapi:
           {t, v} samples for each of cpu, mem, swap, diskUsage, netUp, netDown,
           tcpCount and udpCount.'
         id: aggregated-history-for-all-overview-charts-in-one-response-up-to-60-t-v-samples-for-each-of-cpu-mem-swap-diskusage-netup-netdown-tcpcount-and-udpcount
-      - content: 'Per-client download speed (bytes/s) for the overview chart: up to 60
-          bucket means per client that moved bytes since the panel started,
-          sorted by email. Sampled from each Xray traffic poll (5s) and kept in
-          memory for up to 7 days; empty after a panel restart. Requires an
-          admin session or full API token.'
-        id: per-client-download-speed-bytess-for-the-overview-chart-up-to-60-bucket-means-per-client-that-moved-bytes-since-the-panel-started-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-and-kept-in-memory-for-up-to-7-days-empty-after-a-panel-restart-requires-an-admin-session-or-full-api-token
+      - content: 'Per-client download speed (bytes/s) for the overview chart on a fixed
+          time grid: slot i of every series covers start+i*step, the last slot
+          holds the current time, and a slot with no traffic poll (panel down,
+          client not yet tracked) is null. Lists every tracked client (one that
+          downloaded within the last 7 days, at most 100) with a sample in the
+          window, sorted by email. Sampled from each Xray traffic poll (5s);
+          persisted to client_speed.gob next to the database every minute and on
+          shutdown. Requires an admin session or full API token.'
+        id: per-client-download-speed-bytess-for-the-overview-chart-on-a-fixed-time-grid-slot-i-of-every-series-covers-startistep-the-last-slot-holds-the-current-time-and-a-slot-with-no-traffic-poll-panel-down-client-not-yet-tracked-is-null-lists-every-tracked-client-one-that-downloaded-within-the-last-7-days-at-most-100-with-a-sample-in-the-window-sorted-by-email-sampled-from-each-xray-traffic-poll-5s-persisted-to-client_speedgob-next-to-the-database-every-minute-and-on-shutdown-requires-an-admin-session-or-full-api-token
       - content: Xray runtime metrics state — whether the xray config has a `metrics`
           block, which expvar keys are flowing, and the current snapshot values
           for each. Returns an empty state when metrics are not configured.
@@ -358,7 +364,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/openapi.json","method":"get"},{"path":"/panel/api/server/status","method":"get"},{"path":"/panel/api/server/fail2banStatus","method":"get"},{"path":"/panel/api/server/networkInterfaces","method":"get"},{"path":"/panel/api/server/cpuHistory/{bucket}","method":"get"},{"path":"/panel/api/server/history/{metric}/{bucket}","method":"get"},{"path":"/panel/api/server/overviewHistory/{bucket}","method":"get"},{"path":"/panel/api/server/clientSpeedHistory/{bucket}","method":"get"},{"path":"/panel/api/server/xrayMetricsState","method":"get"},{"path":"/panel/api/server/xrayMetricsHistory/{metric}/{bucket}","method":"get"},{"path":"/panel/api/server/xrayObservatory","method":"get"},{"path":"/panel/api/server/xrayObservatoryHistory/{tag}/{bucket}","method":"get"},{"path":"/panel/api/server/getXrayVersion","method":"get"},{"path":"/panel/api/server/getPanelUpdateInfo","method":"get"},{"path":"/panel/api/server/getUpdateStatus","method":"get"},{"path":"/panel/api/server/getConfigJson","method":"get"},{"path":"/panel/api/server/getDb","method":"get"},{"path":"/panel/api/server/getMigration","method":"get"},{"path":"/panel/api/server/getNewUUID","method":"get"},{"path":"/panel/api/server/getWebCertFiles","method":"get"},{"path":"/panel/api/server/descendants","method":"get"},{"path":"/panel/api/server/getNewX25519Cert","method":"get"},{"path":"/panel/api/server/getNewmldsa65","method":"get"},{"path":"/panel/api/server/getNewmlkem768","method":"get"},{"path":"/panel/api/server/getNewVlessEnc","method":"get"},{"path":"/panel/api/server/stopXrayService","method":"post"},{"path":"/panel/api/server/restartXrayService","method":"post"},{"path":"/panel/api/server/installXray/{version}","method":"post"},{"path":"/panel/api/server/updatePanel","method":"post"},{"path":"/panel/api/server/setUpdateChannel","method":"post"},{"path":"/panel/api/server/updateGeofile","method":"post"},{"path":"/panel/api/server/updateGeofile/{fileName}","method":"post"},{"path":"/panel/api/server/logs/{count}","method":"post"},{"path":"/panel/api/server/xraylogs/{count}","method":"post"},{"path":"/panel/api/server/amneziawglogs/{count}","method":"post"},{"path":"/panel/api/server/importDB","method":"post"},{"path":"/panel/api/server/getNewEchCert","method":"post"},{"path":"/panel/api/server/getCertHash","method":"post"},{"path":"/panel/api/server/getRemoteCertHash","method":"post"},{"path":"/panel/api/server/scanRealityTarget","method":"post"},{"path":"/panel/api/server/scanRealityTargets","method":"post"},{"path":"/panel/api/server/clientIps","method":"get"},{"path":"/panel/api/server/clientIps","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/panel/api/openapi.json","method":"get"},{"path":"/panel/api/server/status","method":"get"},{"path":"/panel/api/server/fail2banStatus","method":"get"},{"path":"/panel/api/server/networkInterfaces","method":"get"},{"path":"/panel/api/server/cpuHistory/{bucket}","method":"get"},{"path":"/panel/api/server/history/{metric}/{bucket}","method":"get"},{"path":"/panel/api/server/overviewHistory/{bucket}","method":"get"},{"path":"/panel/api/server/clientSpeedHistory/{range}","method":"get"},{"path":"/panel/api/server/xrayMetricsState","method":"get"},{"path":"/panel/api/server/xrayMetricsHistory/{metric}/{bucket}","method":"get"},{"path":"/panel/api/server/xrayObservatory","method":"get"},{"path":"/panel/api/server/xrayObservatoryHistory/{tag}/{bucket}","method":"get"},{"path":"/panel/api/server/getXrayVersion","method":"get"},{"path":"/panel/api/server/getPanelUpdateInfo","method":"get"},{"path":"/panel/api/server/getUpdateStatus","method":"get"},{"path":"/panel/api/server/getConfigJson","method":"get"},{"path":"/panel/api/server/getDb","method":"get"},{"path":"/panel/api/server/getMigration","method":"get"},{"path":"/panel/api/server/getNewUUID","method":"get"},{"path":"/panel/api/server/getWebCertFiles","method":"get"},{"path":"/panel/api/server/descendants","method":"get"},{"path":"/panel/api/server/getNewX25519Cert","method":"get"},{"path":"/panel/api/server/getNewmldsa65","method":"get"},{"path":"/panel/api/server/getNewmlkem768","method":"get"},{"path":"/panel/api/server/getNewVlessEnc","method":"get"},{"path":"/panel/api/server/stopXrayService","method":"post"},{"path":"/panel/api/server/restartXrayService","method":"post"},{"path":"/panel/api/server/installXray/{version}","method":"post"},{"path":"/panel/api/server/updatePanel","method":"post"},{"path":"/panel/api/server/setUpdateChannel","method":"post"},{"path":"/panel/api/server/updateGeofile","method":"post"},{"path":"/panel/api/server/updateGeofile/{fileName}","method":"post"},{"path":"/panel/api/server/logs/{count}","method":"post"},{"path":"/panel/api/server/xraylogs/{count}","method":"post"},{"path":"/panel/api/server/amneziawglogs/{count}","method":"post"},{"path":"/panel/api/server/importDB","method":"post"},{"path":"/panel/api/server/getNewEchCert","method":"post"},{"path":"/panel/api/server/getCertHash","method":"post"},{"path":"/panel/api/server/getRemoteCertHash","method":"post"},{"path":"/panel/api/server/scanRealityTarget","method":"post"},{"path":"/panel/api/server/scanRealityTargets","method":"post"},{"path":"/panel/api/server/clientIps","method":"get"},{"path":"/panel/api/server/clientIps","method":"post"}]} showTitle />
     </>
   );
 }

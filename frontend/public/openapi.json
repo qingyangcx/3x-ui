@@ -2714,42 +2714,61 @@
         ],
         "type": "object"
       },
-      "ClientSpeedPoint": {
-        "description": "ClientSpeedPoint is one bucket of a client's mean download rate in bytes/s.",
+      "ClientSpeedHistory": {
+        "description": "ClientSpeedHistory lays every client's download rate on one grid: slot i\nstarts at start+i*step, and the last slot is the one holding now.",
         "properties": {
-          "down": {
-            "example": 131072,
-            "type": "number"
+          "count": {
+            "example": 360,
+            "type": "integer"
           },
-          "t": {
-            "example": 1735689600,
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ClientSpeedSeries"
+            },
+            "type": "array"
+          },
+          "start": {
+            "example": 1735686010,
+            "format": "int64",
+            "type": "integer"
+          },
+          "step": {
+            "example": 10,
             "format": "int64",
             "type": "integer"
           }
         },
         "required": [
-          "down",
-          "t"
+          "count",
+          "series",
+          "start",
+          "step"
         ],
         "type": "object"
       },
       "ClientSpeedSeries": {
-        "description": "ClientSpeedSeries is one client's download-speed curve on the overview.",
+        "description": "ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot\nno poll fell in (panel down, client not yet tracked) is null, not zero.",
         "properties": {
+          "down": {
+            "example": [
+              null,
+              131072,
+              0
+            ],
+            "items": {
+              "nullable": true,
+              "type": "number"
+            },
+            "type": "array"
+          },
           "email": {
             "example": "user1@example.com",
             "type": "string"
-          },
-          "points": {
-            "items": {
-              "$ref": "#/components/schemas/ClientSpeedPoint"
-            },
-            "type": "array"
           }
         },
         "required": [
-          "email",
-          "points"
+          "down",
+          "email"
         ],
         "type": "object"
       },
@@ -7789,21 +7808,21 @@
         }
       }
     },
-    "/panel/api/server/clientSpeedHistory/{bucket}": {
+    "/panel/api/server/clientSpeedHistory/{range}": {
       "get": {
         "tags": [
           "Server"
         ],
-        "summary": "Per-client download speed (bytes/s) for the overview chart: up to 60 bucket means per client that moved bytes since the panel started, sorted by email. Sampled from each Xray traffic poll (5s) and kept in memory for up to 7 days; empty after a panel restart. Requires an admin session or full API token.",
-        "operationId": "get_panel_api_server_clientSpeedHistory_bucket",
+        "summary": "Per-client download speed (bytes/s) for the overview chart on a fixed time grid: slot i of every series covers start+i*step, the last slot holds the current time, and a slot with no traffic poll (panel down, client not yet tracked) is null. Lists every tracked client (one that downloaded within the last 7 days, at most 100) with a sample in the window, sorted by email. Sampled from each Xray traffic poll (5s); persisted to client_speed.gob next to the database every minute and on shutdown. Requires an admin session or full API token.",
+        "operationId": "get_panel_api_server_clientSpeedHistory_range",
         "parameters": [
           {
-            "name": "bucket",
+            "name": "range",
             "in": "path",
             "required": true,
-            "description": "Bucket size in seconds. Allowed: 2, 5, 30, 60, 180, 360, 720, 1440, 2880, 10080. The overview uses 60 (1h), 360 (6h), 1440 (24h) and 10080 (7d).",
+            "description": "Window to return. Allowed: 1h (360 × 10s slots), 6h (360 × 1m), 24h (288 × 5m), 7d (420 × 24m).",
             "schema": {
-              "type": "integer"
+              "type": "string"
             }
           }
         ],
@@ -7822,26 +7841,27 @@
                       "type": "string"
                     },
                     "obj": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ClientSpeedSeries"
-                      }
+                      "$ref": "#/components/schemas/ClientSpeedHistory"
                     }
                   }
                 },
                 "example": {
                   "success": true,
-                  "obj": [
-                    {
-                      "email": "user1@example.com",
-                      "points": [
-                        {
-                          "down": 131072,
-                          "t": 1735689600
-                        }
-                      ]
-                    }
-                  ]
+                  "obj": {
+                    "count": 360,
+                    "series": [
+                      {
+                        "down": [
+                          null,
+                          131072,
+                          0
+                        ],
+                        "email": "user1@example.com"
+                      }
+                    ],
+                    "start": 1735686010,
+                    "step": 10
+                  }
                 }
               }
             }

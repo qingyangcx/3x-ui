@@ -2,21 +2,23 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Empty, Select, theme } from 'antd';
 
+import type { ClientSpeedHistory } from '@/generated/zod';
 import { SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
 import {
   useClientSpeedHistoryQuery,
   type ClientSpeedRange,
 } from '@/api/queries/useClientSpeedHistoryQuery';
-import { peak, rangedLabels } from './useOverviewHistory';
-import { alignClientSpeedSeries } from './clientSpeedSeries';
+import { clientSpeedLines } from './clientSpeedSeries';
 
 const RANGE_OPTIONS: { value: ClientSpeedRange; label: string }[] = [
-  { value: 60, label: '1h' },
-  { value: 360, label: '6h' },
-  { value: 1440, label: '24h' },
-  { value: 10080, label: '7d' },
+  { value: '1h', label: '1h' },
+  { value: '6h', label: '6h' },
+  { value: '24h', label: '24h' },
+  { value: '7d', label: '7d' },
 ];
+
+const EMPTY_HISTORY: ClientSpeedHistory = { start: 0, step: 60, count: 0, series: [] };
 
 interface ClientSpeedCardProps {
   isMobile: boolean;
@@ -25,7 +27,7 @@ interface ClientSpeedCardProps {
 export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
   const { t } = useTranslation();
   const { token } = theme.useToken();
-  const [range, setRange] = useState<ClientSpeedRange>(60);
+  const [range, setRange] = useState<ClientSpeedRange>('1h');
   const { data } = useClientSpeedHistoryQuery(range);
 
   const palette = useMemo(
@@ -43,18 +45,17 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
     ],
     [token],
   );
-  const aligned = useMemo(() => alignClientSpeedSeries(data ?? []), [data]);
+  const chart = useMemo(() => clientSpeedLines(data ?? EMPTY_HISTORY), [data]);
   const series = useMemo(
     () =>
-      aligned.lines.map((line, i) => ({
+      chart.lines.map((line, i) => ({
         data: line.down,
         name: line.email,
         color: palette[i % palette.length],
       })),
-    [aligned, palette],
+    [chart, palette],
   );
-  const labels = useMemo(() => rangedLabels(aligned.times), [aligned.times]);
-  const windowPeak = useMemo(() => Math.max(0, ...series.map((s) => peak(s.data))), [series]);
+  const windowPeak = Math.max(0, ...chart.lines.map((line) => line.peak));
   const height = isMobile ? 140 : 186;
 
   return (
@@ -67,12 +68,12 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
           </div>
         </div>
         <div className="ov-wide-legend ov-client-legend">
-          {series.map((s) => (
+          {series.map((s, i) => (
             <div key={s.name} className="ov-legend-label">
               <span className="ov-swatch" style={{ background: s.color }} />
               <bdi>{s.name}</bdi>
               <span className="ov-legend-num">
-                {SizeFormatter.speedFormat(s.data[s.data.length - 1] ?? 0)}
+                {SizeFormatter.speedFormat(chart.lines[i].latest)}
               </span>
             </div>
           ))}
@@ -99,7 +100,10 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
         ) : (
           <Sparkline
             series={series}
-            labels={labels}
+            labels={chart.labels}
+            maxPoints={chart.labels.length}
+            smooth={false}
+            spanGaps={false}
             height={height}
             strokeWidth={1.75}
             fillOpacity={0.12}

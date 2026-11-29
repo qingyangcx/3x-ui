@@ -1,24 +1,26 @@
-import type { ClientSpeedSeries } from '@/generated/zod';
+import type { ClientSpeedHistory } from '@/generated/zod';
+import { TimeFormatter } from '@/utils';
+import { rangedLabels } from './useOverviewHistory';
 
 export interface ClientSpeedLines {
-  times: number[];
-  lines: { email: string; down: number[] }[];
+  labels: string[];
+  lines: { email: string; down: (number | null)[]; latest: number; peak: number }[];
 }
 
-// Clients start and go idle at different times; Sparkline pairs values by index,
-// so every line is laid onto the union of bucket times with gaps as zero.
-export function alignClientSpeedSeries(
-  series: ClientSpeedSeries[],
-  maxPoints = 60,
-): ClientSpeedLines {
-  const times = [...new Set(series.flatMap((s) => s.points.map((p) => p.t)))]
-    .sort((a, b) => a - b)
-    .slice(-maxPoints);
+// Sparkline places values by index, and every server slot is one index, so x is
+// the slot's time; a null slot (nothing sampled) must stay a gap, not a zero.
+export function clientSpeedLines(history: ClientSpeedHistory): ClientSpeedLines {
+  const times = Array.from({ length: history.count }, (_, i) => history.start + i * history.step);
   return {
-    times,
-    lines: series.map((s) => {
-      const byTime = new Map(s.points.map((p) => [p.t, p.down]));
-      return { email: s.email, down: times.map((t) => byTime.get(t) ?? 0) };
+    labels: history.step < 60 ? times.map(TimeFormatter.formatClock) : rangedLabels(times),
+    lines: history.series.map((s) => {
+      const sampled = s.down.filter((v): v is number => v !== null);
+      return {
+        email: s.email,
+        down: s.down,
+        latest: sampled.at(-1) ?? 0,
+        peak: Math.max(0, ...sampled),
+      };
     }),
   };
 }

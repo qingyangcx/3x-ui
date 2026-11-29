@@ -1,50 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import { alignClientSpeedSeries } from '@/pages/index/clientSpeedSeries';
+import { clientSpeedLines } from '@/pages/index/clientSpeedSeries';
 
-describe('alignClientSpeedSeries', () => {
-  // Sparkline pairs values by index, so a client that was idle (no bucket) for part
-  // of the window would otherwise slide its curve onto the wrong timestamps.
-  it('puts every client on one shared time axis, zero-filling missing buckets', () => {
-    const got = alignClientSpeedSeries([
-      { email: 'sony-tv', points: [{ t: 120, down: 30 }] },
-      {
-        email: 'windows-nanjing',
-        points: [
-          { t: 60, down: 10 },
-          { t: 180, down: 20 },
-        ],
-      },
-    ]);
+const at = (month: number, day: number, h: number, m: number, s = 0) =>
+  new Date(2026, month - 1, day, h, m, s).getTime() / 1000;
+
+describe('clientSpeedLines', () => {
+  it('labels every slot with its own time and keeps unsampled slots as null', () => {
+    const got = clientSpeedLines({
+      start: at(1, 2, 10, 0),
+      step: 10,
+      count: 4,
+      series: [{ email: 'a', down: [null, 1000, null, 0] }],
+    });
     expect(got).toEqual({
-      times: [60, 120, 180],
-      lines: [
-        { email: 'sony-tv', down: [0, 30, 0] },
-        { email: 'windows-nanjing', down: [10, 0, 20] },
-      ],
+      labels: ['10:00:00', '10:00:10', '10:00:20', '10:00:30'],
+      lines: [{ email: 'a', down: [null, 1000, null, 0], latest: 0, peak: 1000 }],
     });
   });
 
-  it('keeps only the newest maxPoints buckets of the shared axis', () => {
-    const got = alignClientSpeedSeries(
-      [
-        { email: 'a', points: [{ t: 60, down: 1 }] },
-        {
-          email: 'b',
-          points: [
-            { t: 120, down: 2 },
-            { t: 180, down: 3 },
-          ],
-        },
-      ],
-      2,
-    );
-    expect(got).toEqual({
-      times: [120, 180],
-      lines: [
-        { email: 'a', down: [0, 0] },
-        { email: 'b', down: [2, 3] },
-      ],
+  // The current slot has no poll for its first seconds; the legend must not flash 0.
+  it('reads the legend value from the newest sampled slot', () => {
+    const got = clientSpeedLines({
+      start: at(1, 2, 10, 0),
+      step: 10,
+      count: 3,
+      series: [{ email: 'a', down: [null, 2048, null] }],
     });
+    expect(got.lines[0].latest).toBe(2048);
+  });
+
+  it('labels minute slots by clock, with the date once the window spans days', () => {
+    const got = clientSpeedLines({
+      start: at(1, 1, 23, 36),
+      step: 1440,
+      count: 2,
+      series: [],
+    });
+    expect(got.labels).toEqual(['01/01 23:36', '01/02 00:00']);
   });
 });

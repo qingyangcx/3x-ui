@@ -37,6 +37,7 @@ type ServerController struct {
 func NewServerController(g *gin.RouterGroup) *ServerController {
 	a := &ServerController{}
 	service.RestoreSystemMetrics()
+	service.RestoreClientSpeeds()
 	a.initRouter(g)
 	a.startTask()
 	return a
@@ -48,7 +49,7 @@ func (a *ServerController) initRouter(g *gin.RouterGroup) {
 	g.GET("/cpuHistory/:bucket", a.getCpuHistoryBucket)
 	g.GET("/history/:metric/:bucket", a.getMetricHistoryBucket)
 	g.GET("/overviewHistory/:bucket", a.getOverviewHistoryBucket)
-	g.GET("/clientSpeedHistory/:bucket", a.getClientSpeedHistoryBucket)
+	g.GET("/clientSpeedHistory/:range", a.getClientSpeedHistory)
 	g.GET("/xrayMetricsState", a.getXrayMetricsState)
 	g.GET("/xrayMetricsHistory/:metric/:bucket", a.getXrayMetricsHistoryBucket)
 	g.GET("/xrayObservatory", a.getXrayObservatory)
@@ -106,6 +107,9 @@ func (a *ServerController) startTask() {
 	_, _ = c.AddFunc("@every 1m", func() {
 		if err := service.PersistSystemMetrics(); err != nil {
 			logger.Warning("persist system metrics failed:", err)
+		}
+		if err := service.PersistClientSpeeds(); err != nil {
+			logger.Warning("persist client speeds failed:", err)
 		}
 	})
 }
@@ -166,12 +170,13 @@ func (a *ServerController) getOverviewHistoryBucket(c *gin.Context) {
 	jsonObj(c, a.serverService.AggregateOverviewHistory(bucket, 60), nil)
 }
 
-func (a *ServerController) getClientSpeedHistoryBucket(c *gin.Context) {
-	bucket, ok := parseHistoryBucket(c)
+func (a *ServerController) getClientSpeedHistory(c *gin.Context) {
+	history, ok := a.serverService.GetClientSpeedHistory(c.Param("range"))
 	if !ok {
+		jsonMsg(c, "invalid range", fmt.Errorf("unsupported range"))
 		return
 	}
-	jsonObj(c, a.serverService.AggregateClientSpeedHistory(bucket, 60), nil)
+	jsonObj(c, history, nil)
 }
 
 func (a *ServerController) getXrayMetricsState(c *gin.Context) {

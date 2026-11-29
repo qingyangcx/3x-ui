@@ -29,12 +29,22 @@ func TestXrayTrafficRunRecordsClientSpeedAtCollectionTime(t *testing.T) {
 	}
 	job.Run()
 
-	for _, s := range (&service.ServerService{}).AggregateClientSpeedHistory(60, 60) {
+	history, ok := (&service.ServerService{}).GetClientSpeedHistory("1h")
+	if !ok {
+		t.Fatal("1h range rejected")
+	}
+	for _, s := range history.Series {
 		if s.Email != email {
 			continue
 		}
-		if len(s.Points) != 1 || s.Points[0].Down != 1000 {
-			t.Fatalf("points = %+v, want one point at 1000 B/s (5000 B over 5 s)", s.Points)
+		var got []float64
+		for _, v := range s.Down {
+			if v != nil {
+				got = append(got, *v)
+			}
+		}
+		if len(got) != 1 || got[0] != 1000 {
+			t.Fatalf("sampled slots = %v, want one slot at 1000 B/s (5000 B over 5 s)", got)
 		}
 		return
 	}

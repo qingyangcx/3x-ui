@@ -1,13 +1,14 @@
 package service
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
-// t0 sits on a 12m boundary so every tier and requested bucket starts aligned.
+// t0 sits on a 24m boundary so every tier and every range's slots start aligned.
 var speedT0 = time.Unix(1_735_689_600, 0)
 
 func downs(pairs ...any) []*xray.ClientTraffic {
@@ -18,46 +19,76 @@ func downs(pairs ...any) []*xray.ClientTraffic {
 	return out
 }
 
-func speedPoints(t *testing.T, got []ClientSpeedSeries, email string) []ClientSpeedPoint {
+// speedSlots renders a client's slots as strings so a gap ("-") can never
+// compare equal to a zero ("0").
+func speedSlots(t *testing.T, got ClientSpeedHistory, email string) []string {
 	t.Helper()
-	for _, s := range got {
-		if s.Email == email {
-			return s.Points
+	for _, s := range got.Series {
+		if s.Email != email {
+			continue
 		}
+		out := make([]string, len(s.Down))
+		for i, v := range s.Down {
+			out[i] = "-"
+			if v != nil {
+				out[i] = fmt.Sprint(*v)
+			}
+		}
+		return out
 	}
-	t.Fatalf("no series for %q in %+v", email, got)
+	t.Fatalf("no series for %q in %+v", email, got.Series)
 	return nil
+}
+
+func speedGrid(t *testing.T, h *clientSpeedHistory, rangeName string, now time.Time) ClientSpeedHistory {
+	t.Helper()
+	r, ok := clientSpeedRanges[rangeName]
+	if !ok {
+		t.Fatalf("unknown range %q", rangeName)
+	}
+	return h.grid(r, now.Unix())
+}
+
+func repeatSlot(v string, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = v
+	}
+	return out
+}
+
+func assertSlots(t *testing.T, got, want []string) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("slots =\n%v\nwant\n%v", got, want)
+	}
 }
 
 func TestClientSpeedHistoryRate(t *testing.T) {
 	tests := []struct {
-		name   string
-		polls  []time.Duration
-		down   []int
-		wantT  int64
-		wantBs float64
+		name  string
+		polls []time.Duration
+		down  []int
+		want  []string
 	}{
 		{
-			name:   "delta over the poll interval",
-			polls:  []time.Duration{0, 5 * time.Second},
-			down:   []int{999_999, 5000},
-			wantT:  speedT0.Unix() + 5,
-			wantBs: 1000,
+			name:  "delta over the poll interval",
+			polls: []time.Duration{0, 5 * time.Second},
+			down:  []int{999_999, 5000},
+			want:  []string{"-", "-", "1000"},
 		},
 		{
 			// A commit retried after the core stalled spreads its bytes over the real gap.
-			name:   "long gap averages instead of spiking",
-			polls:  []time.Duration{0, 50 * time.Second},
-			down:   []int{0, 5000},
-			wantT:  speedT0.Unix() + 50,
-			wantBs: 100,
+			name:  "long gap averages instead of spiking",
+			polls: []time.Duration{0, 50 * time.Second},
+			down:  []int{0, 5000},
+			want:  []string{"-", "-", "100"},
 		},
 		{
-			name:   "negative delta clamps to zero",
-			polls:  []time.Duration{0, 5 * time.Second, 10 * time.Second},
-			down:   []int{0, 5000, -7000},
-			wantT:  speedT0.Unix() + 5,
-			wantBs: 500,
+			name:  "negative delta clamps to zero",
+			polls: []time.Duration{0, 5 * time.Second, 10 * time.Second},
+			down:  []int{0, 5000, -7000},
+			want:  []string{"-", "1000", "0"},
 		},
 	}
 	for _, tc := range tests {
@@ -66,15 +97,9 @@ func TestClientSpeedHistoryRate(t *testing.T) {
 			for i, d := range tc.polls {
 				h.record(speedT0.Add(d), downs("a", tc.down[i]))
 			}
-			raw := h.clients["a"].tiers[0].readSamples()
-			if len(raw) != 1 || raw[0].T != speedT0.Unix() {
-				t.Fatalf("1m tier = %+v, want one bucket at %d", raw, speedT0.Unix())
-			}
-			got := h.aggregate(2, 60, tc.wantT)
-			pts := speedPoints(t, got, "a")
-			if pts[0].Down != tc.wantBs {
-				t.Fatalf("first point = %+v, want down %v", pts[0], tc.wantBs)
-			}
+			last := speedT0.Add(tc.polls[len(tc.polls)-1])
+			slots := speedSlots(t, speedGrid(t, h, "1h", last), "a")
+			assertSlots(t, slots[len(slots)-3:], tc.want)
 		})
 	}
 }
@@ -95,7 +120,56 @@ func TestClientSpeedHistoryFirstPollAndRepeatedTimestampRecordNothing(t *testing
 	}
 }
 
-func TestClientSpeedHistoryDownsamplesToRequestedBuckets(t *testing.T) {
+// Two minutes after a restart each coarse range held one partial bucket, which
+// the chart drew as nothing; every range must lay it in the window's last slot.
+func TestClientSpeedHistoryEveryRangeShowsTheFirstMinutesAfterStart(t *testing.T) {
+	now := speedT0.Add(7 * time.Second)
+	begin := now.Add(-2 * time.Minute)
+	h := newClientSpeedHistory(10)
+	h.record(begin, nil)
+	for at := begin.Add(5 * time.Second); !at.After(now); at = at.Add(5 * time.Second) {
+		late := 0
+		if at.Sub(begin) > time.Minute {
+			late = 10_000
+		}
+		h.record(at, downs("a", 5000, "b", late))
+	}
+
+	tests := []struct {
+		rangeName string
+		window    time.Duration
+		wantA     []string // the newest slots; every older one must be a gap
+		wantB     []string
+	}{
+		{"1h", time.Hour, repeatSlot("1000", 12), repeatSlot("2000", 6)},
+		{"6h", 6 * time.Hour, []string{"1000", "1000", "1000"}, []string{"2000", "2000"}},
+		{"24h", 24 * time.Hour, []string{"1000", "1000"}, []string{"2000", "2000"}},
+		{"7d", 7 * 24 * time.Hour, []string{"1000", "1000"}, []string{"2000", "2000"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.rangeName, func(t *testing.T) {
+			got := speedGrid(t, h, tc.rangeName, now)
+			lastSlot := got.Start + int64(got.Count-1)*got.Step
+			if lastSlot > now.Unix() || now.Unix() >= lastSlot+got.Step {
+				t.Fatalf("last slot [%d,+%d) does not hold now %d", lastSlot, got.Step, now.Unix())
+			}
+			if span := time.Duration(int64(got.Count)*got.Step) * time.Second; span < tc.window || span > tc.window+time.Duration(got.Step)*time.Second {
+				t.Fatalf("grid spans %v, want the %v window", span, tc.window)
+			}
+			for _, s := range got.Series {
+				if len(s.Down) != got.Count {
+					t.Fatalf("%s has %d slots, want count %d", s.Email, len(s.Down), got.Count)
+				}
+			}
+			for email, want := range map[string][]string{"a": tc.wantA, "b": tc.wantB} {
+				wantAll := append(repeatSlot("-", got.Count-len(want)), want...)
+				assertSlots(t, speedSlots(t, got, email), wantAll)
+			}
+		})
+	}
+}
+
+func TestClientSpeedHistoryDownsamplesEachRange(t *testing.T) {
 	h := newClientSpeedHistory(10)
 	h.record(speedT0.Add(-5*time.Second), nil)
 	// One hour of 5s polls: minute m downloads at (m+1) KiB/s.
@@ -103,26 +177,31 @@ func TestClientSpeedHistoryDownsamplesToRequestedBuckets(t *testing.T) {
 		minute := i / 12
 		h.record(speedT0.Add(time.Duration(i*5)*time.Second), downs("a", 5*1024*(minute+1)))
 	}
-	now := speedT0.Unix() + 3600
+	now := speedT0.Add(3595 * time.Second)
+	kib := func(v float64) string { return fmt.Sprint(v * 1024) }
 
-	hour := speedPoints(t, h.aggregate(60, 60, now), "a")
-	if len(hour) != 60 {
-		t.Fatalf("1h view has %d points, want 60", len(hour))
+	var hour []string
+	for slot := range 360 {
+		hour = append(hour, kib(float64(slot/6+1)))
 	}
-	for m, p := range hour {
-		if want := float64(1024 * (m + 1)); p.Down != want || p.T != speedT0.Unix()+int64(m*60) {
-			t.Fatalf("1h point %d = %+v, want t=%d down=%v", m, p, speedT0.Unix()+int64(m*60), want)
-		}
-	}
+	assertSlots(t, speedSlots(t, speedGrid(t, h, "1h", now), "a"), hour)
 
-	day := speedPoints(t, h.aggregate(1440, 60, now), "a")
-	if len(day) != 3 {
-		t.Fatalf("24h view over one hour of data has %d points, want 3 (24m buckets): %+v", len(day), day)
+	sixHours := repeatSlot("-", 300)
+	for m := range 60 {
+		sixHours = append(sixHours, kib(float64(m+1)))
 	}
-	// Bucket 0 covers minutes 0..23 (the 12m tier holds 0-11 and 12-23): mean rate 12.5 KiB/s.
-	if want := 12.5 * 1024; day[0].Down != want || day[0].T != speedT0.Unix() {
-		t.Fatalf("24h first bucket = %+v, want t=%d down=%v", day[0], speedT0.Unix(), want)
+	assertSlots(t, speedSlots(t, speedGrid(t, h, "6h", now), "a"), sixHours)
+
+	// A 5m slot averages minutes 5k..5k+4 of the 1m tier.
+	day := repeatSlot("-", 288-12)
+	for k := range 12 {
+		day = append(day, kib(float64(5*k+3)))
 	}
+	assertSlots(t, speedSlots(t, speedGrid(t, h, "24h", now), "a"), day)
+
+	// A 24m slot averages two 12m tier buckets: minutes 0-11 and 12-23 mean 12.5 KiB/s.
+	week := append(repeatSlot("-", 420-3), kib(12.5), kib(36.5), kib(54.5))
+	assertSlots(t, speedSlots(t, speedGrid(t, h, "7d", now), "a"), week)
 }
 
 func TestClientSpeedHistoryResponseIsSortedAndScopedToTheWindow(t *testing.T) {
@@ -131,13 +210,13 @@ func TestClientSpeedHistoryResponseIsSortedAndScopedToTheWindow(t *testing.T) {
 	h.record(speedT0.Add(5*time.Second), downs("sony-tv", 500, "windows-nanjing", 500))
 	h.record(speedT0.Add(2*time.Hour), downs("windows-nanjing", 500))
 
-	got := h.aggregate(60, 60, speedT0.Unix()+2*3600)
-	if len(got) != 1 || got[0].Email != "windows-nanjing" {
-		t.Fatalf("1h window two hours later = %+v, want only windows-nanjing", got)
+	got := speedGrid(t, h, "1h", speedT0.Add(2*time.Hour))
+	if len(got.Series) != 1 || got.Series[0].Email != "windows-nanjing" {
+		t.Fatalf("1h window two hours later = %+v, want only windows-nanjing", got.Series)
 	}
-	got = h.aggregate(360, 60, speedT0.Unix()+2*3600)
-	if len(got) != 2 || got[0].Email != "sony-tv" || got[1].Email != "windows-nanjing" {
-		t.Fatalf("6h window = %+v, want sony-tv then windows-nanjing", got)
+	got = speedGrid(t, h, "6h", speedT0.Add(2*time.Hour))
+	if len(got.Series) != 2 || got.Series[0].Email != "sony-tv" || got.Series[1].Email != "windows-nanjing" {
+		t.Fatalf("6h window = %+v, want sony-tv then windows-nanjing", got.Series)
 	}
 }
 
@@ -151,15 +230,13 @@ func TestClientSpeedHistoryBounds(t *testing.T) {
 		}
 	})
 
-	t.Run("tracked clients keep a zero line once idle", func(t *testing.T) {
+	t.Run("tracked clients keep a zero line once idle, a gap before they appear", func(t *testing.T) {
 		h := newClientSpeedHistory(10)
 		h.record(speedT0, nil)
 		h.record(speedT0.Add(60*time.Second), downs("a", 6000))
 		h.record(speedT0.Add(120*time.Second), downs("a", 0))
-		pts := speedPoints(t, h.aggregate(60, 60, speedT0.Unix()+120), "a")
-		if len(pts) != 2 || pts[0].Down != 100 || pts[1].Down != 0 {
-			t.Fatalf("points = %+v, want 100 B/s then 0", pts)
-		}
+		slots := speedSlots(t, speedGrid(t, h, "6h", speedT0.Add(120*time.Second)), "a")
+		assertSlots(t, slots[len(slots)-4:], []string{"-", "-", "100", "0"})
 	})
 
 	t.Run("full store evicts the least recently active client", func(t *testing.T) {

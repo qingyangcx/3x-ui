@@ -2688,42 +2688,61 @@ export const SCHEMAS: Record<string, unknown> = {
     ],
     "type": "object"
   },
-  "ClientSpeedPoint": {
-    "description": "ClientSpeedPoint is one bucket of a client's mean download rate in bytes/s.",
+  "ClientSpeedHistory": {
+    "description": "ClientSpeedHistory lays every client's download rate on one grid: slot i\nstarts at start+i*step, and the last slot is the one holding now.",
     "properties": {
-      "down": {
-        "example": 131072,
-        "type": "number"
+      "count": {
+        "example": 360,
+        "type": "integer"
       },
-      "t": {
-        "example": 1735689600,
+      "series": {
+        "items": {
+          "$ref": "#/components/schemas/ClientSpeedSeries"
+        },
+        "type": "array"
+      },
+      "start": {
+        "example": 1735686010,
+        "format": "int64",
+        "type": "integer"
+      },
+      "step": {
+        "example": 10,
         "format": "int64",
         "type": "integer"
       }
     },
     "required": [
-      "down",
-      "t"
+      "count",
+      "series",
+      "start",
+      "step"
     ],
     "type": "object"
   },
   "ClientSpeedSeries": {
-    "description": "ClientSpeedSeries is one client's download-speed curve on the overview.",
+    "description": "ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot\nno poll fell in (panel down, client not yet tracked) is null, not zero.",
     "properties": {
+      "down": {
+        "example": [
+          null,
+          131072,
+          0
+        ],
+        "items": {
+          "nullable": true,
+          "type": "number"
+        },
+        "type": "array"
+      },
       "email": {
         "example": "user1@example.com",
         "type": "string"
-      },
-      "points": {
-        "items": {
-          "$ref": "#/components/schemas/ClientSpeedPoint"
-        },
-        "type": "array"
       }
     },
     "required": [
-      "email",
-      "points"
+      "down",
+      "email"
     ],
     "type": "object"
   },
