@@ -58,7 +58,11 @@ func tsTypeExpr(t TypeRef) string {
 	case KindAny, KindUnknown, KindRaw:
 		return "unknown"
 	case KindArray:
-		return tsTypeExpr(*t.Element) + "[]"
+		elem := tsTypeExpr(*t.Element)
+		if strings.Contains(elem, " | ") {
+			elem = "(" + elem + ")"
+		}
+		return elem + "[]"
 	case KindMap:
 		return "Record<" + tsTypeExpr(*t.Key) + ", " + tsTypeExpr(*t.Value) + ">"
 	case KindUnion:
