@@ -7,6 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/logger"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
@@ -50,8 +53,9 @@ type ClientSpeedHistory struct {
 // ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot
 // no poll fell in (panel down, client not yet tracked) is null, not zero.
 type ClientSpeedSeries struct {
-	Email string     `json:"email" example:"user1@example.com"`
-	Down  []*float64 `json:"down" example:"[null,131072,0]"`
+	Email   string     `json:"email" example:"user1@example.com"`
+	Comment string     `json:"comment,omitempty" example:"Alice's phone"`
+	Down    []*float64 `json:"down" example:"[null,131072,0]"`
 }
 
 type clientSpeedTrack struct {
@@ -207,5 +211,37 @@ func (s *ServerService) GetClientSpeedHistory(rangeName string) (ClientSpeedHist
 	if !ok {
 		return ClientSpeedHistory{}, false
 	}
-	return clientSpeeds.grid(r, time.Now().Unix()), true
+	history := clientSpeeds.grid(r, time.Now().Unix())
+	if err := attachClientComments(history.Series); err != nil {
+		logger.Warning("client speed history: load client comments failed:", err)
+	}
+	return history, true
+}
+
+// attachClientComments reads each client's comment at request time, so an
+// edited comment shows on the next refresh; the store keeps only emails.
+func attachClientComments(series []ClientSpeedSeries) error {
+	if len(series) == 0 {
+		return nil
+	}
+	emails := make([]string, len(series))
+	for i, s := range series {
+		emails[i] = s.Email
+	}
+	var rows []model.ClientRecord
+	err := database.GetDB().Model(&model.ClientRecord{}).
+		Select("email", "comment").
+		Where("email IN ? AND comment <> ''", emails).
+		Find(&rows).Error
+	if err != nil {
+		return err
+	}
+	comments := make(map[string]string, len(rows))
+	for _, r := range rows {
+		comments[r.Email] = r.Comment
+	}
+	for i := range series {
+		series[i].Comment = comments[series[i].Email]
+	}
+	return nil
 }

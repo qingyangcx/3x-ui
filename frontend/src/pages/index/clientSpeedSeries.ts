@@ -4,7 +4,7 @@ import { rangedLabels } from './useOverviewHistory';
 
 export interface ClientSpeedLines {
   labels: string[];
-  lines: { email: string; down: (number | null)[]; latest: number; peak: number }[];
+  lines: { email: string; name: string; down: (number | null)[]; latest: number; peak: number }[];
 }
 
 // Sparkline places values by index, and every server slot is one index, so x is
@@ -17,6 +17,7 @@ export function clientSpeedLines(history: ClientSpeedHistory): ClientSpeedLines 
       const sampled = s.down.filter((v): v is number => v !== null);
       return {
         email: s.email,
+        name: s.comment?.trim() || s.email,
         down: s.down,
         latest: sampled.at(-1) ?? 0,
         peak: Math.max(0, ...sampled),

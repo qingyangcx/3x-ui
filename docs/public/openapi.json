@@ -2749,6 +2749,10 @@
       "ClientSpeedSeries": {
         "description": "ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot\nno poll fell in (panel down, client not yet tracked) is null, not zero.",
         "properties": {
+          "comment": {
+            "example": "Alice's phone",
+            "type": "string"
+          },
           "down": {
             "example": [
               null,
@@ -7851,6 +7855,7 @@
                     "count": 360,
                     "series": [
                       {
+                        "comment": "Alice's phone",
                         "down": [
                           null,
                           131072,

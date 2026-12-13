@@ -663,6 +663,7 @@ export const ClientSpeedHistorySchema = z.object({
 export type ClientSpeedHistory = z.infer<typeof ClientSpeedHistorySchema>;
 
 export const ClientSpeedSeriesSchema = z.object({
+  comment: z.string().optional(),
   down: z.array(z.number().nullable()),
   email: z.string(),
 });

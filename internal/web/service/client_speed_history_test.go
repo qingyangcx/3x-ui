@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mhsanaei/3x-ui/v3/internal/database"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/xray"
 )
 
@@ -285,4 +287,35 @@ func TestClientSpeedHistoryBounds(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The chart legend showed only emails, so nobody could tell whose line it was.
+func TestClientSpeedHistoryCarriesEachClientsComment(t *testing.T) {
+	setupBulkDB(t)
+	db := database.GetDB()
+	for _, rec := range []model.ClientRecord{
+		{Email: "251365625@qq.com", Comment: "Alice phone"},
+		{Email: "sony-tv"},
+	} {
+		if err := db.Create(&rec).Error; err != nil {
+			t.Fatalf("create client %q: %v", rec.Email, err)
+		}
+	}
+
+	h := newClientSpeedHistory(10)
+	h.record(speedT0, nil)
+	h.record(speedT0.Add(5*time.Second), downs("251365625@qq.com", 500, "sony-tv", 500, "deleted", 500))
+	got := speedGrid(t, h, "1h", speedT0.Add(5*time.Second))
+	if err := attachClientComments(got.Series); err != nil {
+		t.Fatalf("attachClientComments: %v", err)
+	}
+
+	comments := map[string]string{}
+	for _, s := range got.Series {
+		comments[s.Email] = s.Comment
+	}
+	want := map[string]string{"251365625@qq.com": "Alice phone", "sony-tv": "", "deleted": ""}
+	if fmt.Sprint(comments) != fmt.Sprint(want) {
+		t.Fatalf("comments = %v, want %v", comments, want)
+	}
 }

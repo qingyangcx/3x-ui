@@ -50,7 +50,7 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
     () =>
       chart.lines.map((line, i) => ({
         data: line.down,
-        name: line.email,
+        name: line.name,
         color: palette[i % palette.length],
       })),
     [chart, palette],
@@ -69,7 +69,11 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
         </div>
         <div className="ov-wide-legend ov-client-legend">
           {series.map((s, i) => (
-            <div key={s.name} className="ov-legend-label">
+            <div
+              key={chart.lines[i].email}
+              className="ov-legend-label"
+              title={chart.lines[i].email}
+            >
               <span className="ov-swatch" style={{ background: s.color }} />
               <bdi>{s.name}</bdi>
               <span className="ov-legend-num">
