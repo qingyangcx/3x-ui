@@ -2723,6 +2723,10 @@ export const SCHEMAS: Record<string, unknown> = {
   "ClientSpeedSeries": {
     "description": "ClientSpeedSeries holds one client's mean bytes/s per slot, rounded. A slot\nno poll fell in (panel down, client not yet tracked) is null, not zero.",
     "properties": {
+      "comment": {
+        "example": "Alice's phone",
+        "type": "string"
+      },
       "down": {
         "example": [
           null,

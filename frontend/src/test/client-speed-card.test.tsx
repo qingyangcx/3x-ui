@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import type uPlot from 'uplot';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -67,5 +67,29 @@ describe('ClientSpeedCard', () => {
     };
     expect(markers(1)).toEqual([0]);
     expect(markers(2)).toEqual([129]);
+  });
+
+  // The legend listed bare emails, so nobody could tell whose line was whose.
+  it('names a client by its comment, keeping the email for clients without one', async () => {
+    vi.spyOn(HttpUtil, 'get').mockResolvedValue({
+      success: true,
+      msg: '',
+      obj: {
+        start: 1_735_689_600,
+        step: 10,
+        count: COUNT,
+        series: [
+          { email: '251365625@qq.com', comment: '  Alice phone ', down: slots({ 129: 1 }) },
+          { email: 'sony-tv', comment: '   ', down: slots({ 129: 2 }) },
+        ],
+      },
+    });
+
+    renderWithProviders(<ClientSpeedCard isMobile={false} />);
+
+    const alice = await screen.findByText('Alice phone');
+    expect(alice.closest('[title]')?.getAttribute('title')).toBe('251365625@qq.com');
+    expect(screen.queryByText('251365625@qq.com')).toBeNull();
+    expect(screen.getByText('sony-tv')).toBeTruthy();
   });
 });

@@ -15,7 +15,7 @@ describe('clientSpeedLines', () => {
     });
     expect(got).toEqual({
       labels: ['10:00:00', '10:00:10', '10:00:20', '10:00:30'],
-      lines: [{ email: 'a', down: [null, 1000, null, 0], latest: 0, peak: 1000 }],
+      lines: [{ email: 'a', name: 'a', down: [null, 1000, null, 0], latest: 0, peak: 1000 }],
     });
   });
 

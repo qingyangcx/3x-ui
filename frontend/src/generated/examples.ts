@@ -696,6 +696,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "count": 360,
     "series": [
       {
+        "comment": "Alice's phone",
         "down": [
           null,
           131072,
@@ -708,6 +709,7 @@ export const EXAMPLES: Record<string, unknown> = {
     "step": 10
   },
   "ClientSpeedSeries": {
+    "comment": "Alice's phone",
     "down": [
       null,
       131072,

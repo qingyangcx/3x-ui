@@ -633,6 +633,7 @@ export interface ClientSpeedHistory {
 }
 
 export interface ClientSpeedSeries {
+  comment?: string;
   down: (number | null)[];
   email: string;
 }
