@@ -64,6 +64,7 @@ interface SparklineProps {
   yFormatter?: (v: number) => string;
   tooltipFormatter?: ((v: number) => string) | null;
   tooltipLabelFormatter?: ((label: string) => string) | null;
+  tooltipHideZero?: boolean;
   referenceLines?: SparklineReferenceLine[];
   extrema?: SparklineExtrema;
 }
@@ -189,6 +190,7 @@ export default function Sparkline(props: SparklineProps) {
     yFormatter = (v: number) => `${Math.round(v)}%`,
     tooltipFormatter = null,
     tooltipLabelFormatter = null,
+    tooltipHideZero = false,
     referenceLines,
     extrema,
   } = props;
@@ -297,6 +299,7 @@ export default function Sparkline(props: SparklineProps) {
     yFormatter,
     tooltipFormatter,
     tooltipLabelFormatter,
+    tooltipHideZero,
     referenceLines,
     extrema,
   };
@@ -481,11 +484,13 @@ export default function Sparkline(props: SparklineProps) {
       labelDiv.textContent = label;
       tooltipEl.appendChild(labelDiv);
 
-      const rows = p.lines.map((line, i) => ({
-        name: line.name,
-        color: line.color,
-        val: pt.values[i],
-      }));
+      const rows = p.lines
+        .map((line, i) => ({
+          name: line.name,
+          color: line.color,
+          val: pt.values[i],
+        }))
+        .filter((r) => !p.tooltipHideZero || r.val !== 0);
       for (const r of rows) {
         const row = document.createElement('div');
         row.className = 'spk-tt-row';

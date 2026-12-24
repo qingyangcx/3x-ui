@@ -27,7 +27,7 @@ interface ClientSpeedCardProps {
 export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
   const { t } = useTranslation();
   const { token } = theme.useToken();
-  const [range, setRange] = useState<ClientSpeedRange>('1h');
+  const [range, setRange] = useState<ClientSpeedRange>('24h');
   const { data } = useClientSpeedHistoryQuery(range);
 
   const palette = useMemo(
@@ -112,6 +112,7 @@ export default function ClientSpeedCard({ isMobile }: ClientSpeedCardProps) {
             strokeWidth={1.75}
             fillOpacity={0.12}
             showTooltip
+            tooltipHideZero
             showLegend={false}
             valueMax={null}
             yFormatter={SizeFormatter.speedFormat}

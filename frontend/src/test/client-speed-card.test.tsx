@@ -29,6 +29,18 @@ const COUNT = 130;
 const slots = (values: Record<number, number>) =>
   Array.from({ length: COUNT }, (_, i) => values[i] ?? null);
 
+// Runs the chart's own uPlot hooks for a cursor at idx and returns the tooltip it builds.
+function hoverTooltip(idx: number): HTMLElement {
+  const { opts } = plots.at(-1)!;
+  const over = document.createElement('div');
+  const u = { over, cursor: { idx, left: 0, top: 0 } } as unknown as uPlot;
+  for (const init of opts.hooks?.init ?? []) init?.(u, opts, []);
+  for (const setCursor of opts.hooks?.setCursor ?? []) setCursor?.(u);
+  return over.querySelector('.sparkline-tooltip') as HTMLElement;
+}
+const rowsOf = (tooltip: HTMLElement) =>
+  Array.from(tooltip.querySelectorAll('.spk-tt-row'), (row) => row.textContent);
+
 describe('ClientSpeedCard', () => {
   // Two minutes after a restart the chart drew a lone bucket as nothing, and the 1h
   // view stretched a few buckets across the full width with a spline between them.
@@ -91,5 +103,50 @@ describe('ClientSpeedCard', () => {
     expect(alice.closest('[title]')?.getAttribute('title')).toBe('251365625@qq.com');
     expect(screen.queryByText('251365625@qq.com')).toBeNull();
     expect(screen.getByText('sony-tv')).toBeTruthy();
+  });
+
+  it('lists only clients that moved traffic at the hovered slot', async () => {
+    vi.spyOn(HttpUtil, 'get').mockResolvedValue({
+      success: true,
+      msg: '',
+      obj: {
+        start: 1_735_689_600,
+        step: 1440,
+        count: 3,
+        series: [
+          { email: 'idle', down: [0, 0, null] },
+          { email: 'trickle', down: [1, 0, null] },
+          { email: 'windows-nanjing', down: [80, 0, null] },
+        ],
+      },
+    });
+
+    renderWithProviders(<ClientSpeedCard isMobile={false} />);
+    await screen.findByText('windows-nanjing');
+
+    expect(rowsOf(hoverTooltip(0))).toEqual(['trickle1 B/s', 'windows-nanjing80 B/s']);
+
+    const allZero = hoverTooltip(1);
+    expect(rowsOf(allZero)).toEqual([]);
+    expect(allZero.textContent).toMatch(/^\d\d:\d\d$/);
+    expect(allZero.style.display).toBe('');
+
+    expect(rowsOf(hoverTooltip(2))).toEqual(['idle–', 'trickle–', 'windows-nanjing–']);
+  });
+
+  it('opens on the last 24 hours', async () => {
+    const get = vi.spyOn(HttpUtil, 'get').mockResolvedValue({
+      success: true,
+      msg: '',
+      obj: { start: 1_735_689_600, step: 60, count: 0, series: [] },
+    });
+
+    renderWithProviders(<ClientSpeedCard isMobile={false} />);
+
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(get.mock.calls.map(([url]) => url)).toEqual([
+      '/panel/api/server/clientSpeedHistory/24h',
+    ]);
+    expect(screen.getByTitle('24h')).toBeTruthy();
   });
 });

@@ -39,6 +39,10 @@
   font-size: 11px;
 }
 
+.sparkline-tooltip .spk-tt-label:last-child {
+  margin-bottom: 0;
+}
+
 .sparkline-tooltip .spk-tt-row {
   display: flex;
   align-items: center;

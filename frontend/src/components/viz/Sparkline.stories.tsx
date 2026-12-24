@@ -35,6 +35,10 @@ const meta = {
     showAxes: { description: 'Render x/y axes and tick labels.' },
     showGrid: { description: 'Draw horizontal grid lines.' },
     showTooltip: { description: 'Show a value tooltip on hover.' },
+    tooltipHideZero: {
+      description:
+        'Leave lines whose value is exactly 0 out of the hover tooltip; the point label stays even when every line is 0.',
+    },
     extrema: { description: 'Highlight the min and max points (single-series only).' },
     smooth: { description: 'Draw spline curves (default) or straight segments between points.' },
     spanGaps: {
